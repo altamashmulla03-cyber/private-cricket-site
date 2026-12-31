@@ -1,0 +1,169 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+  <meta name="theme-color" content="#0b1638">
+  <link rel="icon" href="data:,">
+  <title>Club Cricket</title>
+  <link rel="stylesheet" href="./style.css">
+</head>
+<body>
+  <main id="app" class="app-shell">
+    <!-- Initial loading state while session & membership are checked -->
+    <section id="loading-view" class="center-screen auth-backdrop" aria-live="polite">
+      <div class="spinner" aria-hidden="true"></div>
+      <p id="loading-text" class="status-text">Checking access…</p>
+    </section>
+
+    <!-- Unauthenticated Google sign-in view -->
+    <section id="auth-view" class="center-screen auth-backdrop" hidden>
+      <div class="card auth-card">
+        <div class="brand-mark" aria-hidden="true">
+          <svg viewBox="0 0 32 32" width="28" height="28" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M10 26V8m6 18V8m6 18V8M8 8h16" />
+            <circle cx="24" cy="23" r="3" fill="currentColor" stroke="none" />
+          </svg>
+        </div>
+        <h1>Club Cricket</h1>
+        <p class="subtitle">Private group match hub for live scores, stream, and highlights.</p>
+
+        <p id="auth-error" class="error-banner" role="alert" hidden></p>
+
+        <button id="sign-in-btn" type="button" class="btn btn-google">
+          <svg class="google-icon" viewBox="0 0 24 24" width="20" height="20" aria-hidden="true">
+            <path fill="#4285F4" d="M23.745 12.27c0-.7-.06-1.4-.19-2.07H12v4.51h6.6c-.29 1.52-1.14 2.82-2.4 3.68v3.05h3.88c2.27-2.09 3.665-5.17 3.665-9.17Z" />
+            <path fill="#34A853" d="M12 24c3.24 0 5.95-1.08 7.93-2.91l-3.88-3.05c-1.08.72-2.45 1.16-4.05 1.16-3.12 0-5.77-2.11-6.72-4.96H1.29v3.14C3.26 21.3 7.31 24 12 24Z" />
+            <path fill="#FBBC05" d="M5.28 14.24c-.24-.72-.38-1.49-.38-2.24s.14-1.52.38-2.24V6.62H1.29C.47 8.24 0 10.06 0 12s.47 3.76 1.29 5.38l3.99-3.14Z" />
+            <path fill="#EA4335" d="M12 4.75c1.77 0 3.35.61 4.6 1.8l3.42-3.42C17.95 1.19 15.24 0 12 0 7.31 0 3.26 2.7 1.29 6.62l3.99 3.14c.95-2.85 3.6-4.96 6.72-4.96Z" />
+          </svg>
+          <span>Sign in with Google</span>
+        </button>
+      </div>
+    </section>
+
+    <!-- Non-member gate (when my_role returns null) -->
+    <section id="non-member-view" class="center-screen" hidden>
+      <div class="non-member-box">
+        <p id="non-member-message" class="non-member-text">Not a member</p>
+        <button id="non-member-sign-out-btn" type="button" class="btn-link">Sign out</button>
+      </div>
+    </section>
+
+    <!-- Fail-closed error view if RPC fails unexpectedly -->
+    <section id="error-view" class="center-screen auth-backdrop" hidden>
+      <div class="card auth-card">
+        <p id="rpc-error-message" class="error-banner" role="alert"></p>
+        <div class="action-row">
+          <button id="retry-role-btn" type="button" class="btn btn-primary">Try again</button>
+          <button id="error-sign-out-btn" type="button" class="btn btn-secondary">Sign out</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- Authenticated member shell (mounted only after my_role succeeds) -->
+    <template id="member-tpl">
+      <section id="member-view" class="member-layout">
+        <header class="topbar">
+          <div class="topbar-inner">
+            <div class="topbar-title-group">
+              <span class="topbar-title">Club Cricket</span>
+              <span id="member-role" class="role-badge"></span>
+            </div>
+            <div class="topbar-actions">
+              <span id="member-email" class="user-email"></span>
+              <a href="./highlights.html" class="btn btn-nav btn-compact">Highlights</a>
+              <a id="scorer-link" href="./scorer.html" class="btn btn-nav-primary btn-compact" hidden>Scorer</a>
+              <button id="sign-out-btn" type="button" class="btn btn-nav btn-compact">Sign out</button>
+            </div>
+          </div>
+        </header>
+
+        <div class="hero-banner">
+          <div class="hero-inner">
+            <h1 class="hero-title">Live Match Hub</h1>
+            <p class="hero-subtitle">Unlisted match stream and real-time group scoreboard.</p>
+          </div>
+        </div>
+
+        <div class="container member-grid">
+          <!-- Unlisted YouTube Live Stream above the score -->
+          <article id="stream-card" class="card card-full">
+            <div class="card-header">
+              <h2>Live Stream</h2>
+              <span class="pill">Unlisted</span>
+            </div>
+
+            <p id="no-stream-state" class="muted" hidden>No live stream linked for the current match.</p>
+
+            <div id="stream-player-wrap" class="video-frame-wrap" hidden>
+              <iframe
+                id="stream-iframe"
+                title="Live cricket match stream"
+                allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share"
+                referrerpolicy="strict-origin-when-cross-origin"
+                allowfullscreen
+              ></iframe>
+            </div>
+          </article>
+
+          <!-- Live Scoreboard -->
+          <article class="card card-full scoreboard-card" aria-live="polite">
+            <div class="card-header">
+              <h2>Live Score</h2>
+              <span id="realtime-status" class="live-pill live-pill--connecting">Connecting…</span>
+            </div>
+
+            <p id="match-error" class="error-banner scoreboard-error" role="alert" hidden></p>
+
+            <p id="no-match-state" class="muted" hidden>No match created yet.</p>
+
+            <div id="scoreboard-content" class="scoreboard-content" hidden>
+              <div class="match-meta">
+                <span id="match-title" class="match-title"></span>
+                <span id="match-batting-team" class="batting-team"></span>
+              </div>
+
+              <div class="score-row">
+                <span id="match-score" class="score-value">0/0</span>
+                <span id="match-overs" class="overs-badge">0.0 ov</span>
+              </div>
+
+              <p id="match-target-line" class="target-line" hidden></p>
+            </div>
+          </article>
+        </div>
+      </section>
+    </template>
+
+    <!-- Admin-only stream editor (mounted only when my_role() === 'admin' and a match exists) -->
+    <template id="admin-stream-tpl">
+      <form id="admin-stream-form" class="setup-form stream-admin-form" novalidate>
+        <p id="stream-admin-error" class="error-banner" role="alert" hidden></p>
+        <p id="stream-admin-status" class="scorer-status" hidden></p>
+
+        <label class="field">
+          <span class="field-label">Set YouTube stream link or video ID (Admin)</span>
+          <input
+            id="stream-id-input"
+            class="input"
+            type="text"
+            maxlength="200"
+            autocomplete="off"
+            placeholder="Paste YouTube URL or 11-char video ID"
+          >
+        </label>
+
+        <div class="action-row">
+          <button id="save-stream-btn" type="submit" class="btn btn-primary">Save Stream</button>
+          <button id="clear-stream-btn" type="button" class="btn btn-secondary">Clear Stream</button>
+        </div>
+      </form>
+    </template>
+  </main>
+
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.121.0"></script>
+  <script src="./config.js"></script>
+  <script src="./app.js"></script>
+</body>
+</html>

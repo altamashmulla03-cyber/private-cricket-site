@@ -1,0 +1,156 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+  <meta name="theme-color" content="#0b1638">
+  <link rel="icon" href="data:,">
+  <title>Highlights · Club Cricket</title>
+  <link rel="stylesheet" href="./style.css">
+</head>
+<body>
+  <main id="app" class="app-shell">
+    <!-- Loading gate -->
+    <section id="loading-view" class="center-screen auth-backdrop" aria-live="polite">
+      <div class="spinner" aria-hidden="true"></div>
+      <p id="loading-text" class="status-text">Checking access…</p>
+    </section>
+
+    <!-- Unauthenticated Google sign-in view -->
+    <section id="auth-view" class="center-screen auth-backdrop" hidden>
+      <div class="card auth-card">
+        <div class="brand-mark" aria-hidden="true">
+          <svg viewBox="0 0 32 32" width="28" height="28" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M10 26V8m6 18V8m6 18V8M8 8h16" />
+            <circle cx="24" cy="23" r="3" fill="currentColor" stroke="none" />
+          </svg>
+        </div>
+        <h1>Match Highlights</h1>
+        <p class="subtitle">Sign in with your Google account to watch group highlight clips.</p>
+
+        <p id="auth-error" class="error-banner" role="alert" hidden></p>
+
+        <button id="sign-in-btn" type="button" class="btn btn-google">
+          <svg class="google-icon" viewBox="0 0 24 24" width="20" height="20" aria-hidden="true">
+            <path fill="#4285F4" d="M23.745 12.27c0-.7-.06-1.4-.19-2.07H12v4.51h6.6c-.29 1.52-1.14 2.82-2.4 3.68v3.05h3.88c2.27-2.09 3.665-5.17 3.665-9.17Z" />
+            <path fill="#34A853" d="M12 24c3.24 0 5.95-1.08 7.93-2.91l-3.88-3.05c-1.08.72-2.45 1.16-4.05 1.16-3.12 0-5.77-2.11-6.72-4.96H1.29v3.14C3.26 21.3 7.31 24 12 24Z" />
+            <path fill="#FBBC05" d="M5.28 14.24c-.24-.72-.38-1.49-.38-2.24s.14-1.52.38-2.24V6.62H1.29C.47 8.24 0 10.06 0 12s.47 3.76 1.29 5.38l3.99-3.14Z" />
+            <path fill="#EA4335" d="M12 4.75c1.77 0 3.35.61 4.6 1.8l3.42-3.42C17.95 1.19 15.24 0 12 0 7.31 0 3.26 2.7 1.29 6.62l3.99 3.14c.95-2.85 3.6-4.96 6.72-4.96Z" />
+          </svg>
+          <span>Sign in with Google</span>
+        </button>
+      </div>
+    </section>
+
+    <!-- Non-member gate (when my_role returns null) -->
+    <section id="non-member-view" class="center-screen" hidden>
+      <div class="non-member-box">
+        <p class="non-member-text">Not a member</p>
+        <button id="non-member-sign-out-btn" type="button" class="btn-link">Sign out</button>
+      </div>
+    </section>
+
+    <!-- Fail-closed RPC error view -->
+    <section id="error-view" class="center-screen auth-backdrop" hidden>
+      <div class="card auth-card">
+        <p id="rpc-error-message" class="error-banner" role="alert"></p>
+        <div class="action-row">
+          <button id="retry-role-btn" type="button" class="btn btn-primary">Try again</button>
+          <button id="error-sign-out-btn" type="button" class="btn btn-secondary">Sign out</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- Member highlights view (mounted only after my_role succeeds) -->
+    <template id="highlights-tpl">
+      <section id="highlights-view" class="member-layout">
+        <header class="topbar">
+          <div class="topbar-inner">
+            <div class="topbar-title-group">
+              <span class="topbar-title">Highlights</span>
+              <span id="highlights-role" class="role-badge"></span>
+            </div>
+            <div class="topbar-actions">
+              <span id="highlights-email" class="user-email"></span>
+              <a href="./index.html" class="btn btn-nav btn-compact">Live View</a>
+              <a id="scorer-link" href="./scorer.html" class="btn btn-nav-primary btn-compact" hidden>Scorer</a>
+              <button id="sign-out-btn" type="button" class="btn btn-nav btn-compact">Sign out</button>
+            </div>
+          </div>
+        </header>
+
+        <div class="hero-banner">
+          <div class="hero-inner">
+            <h1 class="hero-title">Match Highlights</h1>
+            <p class="hero-subtitle">Replay key moments and match clips by fixture.</p>
+          </div>
+        </div>
+
+        <div id="highlights-container" class="container scorer-stack">
+          <p id="highlights-error" class="error-banner" role="alert" hidden></p>
+
+          <article id="no-highlights-card" class="card" hidden>
+            <p class="muted">No highlight clips added yet.</p>
+          </article>
+
+          <div id="highlights-groups" class="scorer-stack"></div>
+        </div>
+      </section>
+    </template>
+
+    <!-- Admin-only highlight clip creator (mounted only when my_role() === 'admin') -->
+    <template id="add-clip-tpl">
+      <article id="add-clip-card" class="card">
+        <div class="card-header">
+          <h2>Add Highlight Clip</h2>
+          <span class="pill">Admin</span>
+        </div>
+
+        <form id="add-clip-form" class="setup-form" novalidate>
+          <p id="clip-error" class="error-banner" role="alert" hidden></p>
+          <p id="clip-status" class="scorer-status" hidden></p>
+
+          <label class="field">
+            <span class="field-label">Match</span>
+            <select id="clip-match-select" class="input"></select>
+          </label>
+
+          <div class="form-grid">
+            <label class="field">
+              <span class="field-label">Clip title</span>
+              <input
+                id="clip-title-input"
+                class="input"
+                type="text"
+                maxlength="120"
+                autocomplete="off"
+                placeholder="e.g. Last-over six"
+                required
+              >
+            </label>
+
+            <label class="field">
+              <span class="field-label">YouTube link or video ID</span>
+              <input
+                id="clip-url-input"
+                class="input"
+                type="text"
+                maxlength="200"
+                autocomplete="off"
+                placeholder="Paste YouTube URL or 11-char ID"
+                required
+              >
+            </label>
+          </div>
+
+          <button id="add-clip-btn" type="submit" class="btn btn-primary btn-full">Add Clip</button>
+        </form>
+      </article>
+    </template>
+  </main>
+
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.121.0"></script>
+  <script src="./config.js"></script>
+  <script src="./highlights.js"></script>
+</body>
+</html>

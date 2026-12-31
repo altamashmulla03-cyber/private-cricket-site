@@ -1,0 +1,8 @@
+- Plain HTML, CSS and JS. No frameworks, no build step, no custom server.
+- Use supabase-js from a CDN with a pinned version.
+- Write the least code that works. No extra features.
+- Access control lives in Supabase row level security.
+- Never put secret keys in the repository.
+- Insert user text with textContent, never innerHTML.
+- Show a short plan and wait for approval before editing.
+- Change only the files the task needs.
