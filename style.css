@@ -103,6 +103,36 @@ body {
   box-shadow: 0 24px 56px rgba(3, 8, 26, 0.45);
 }
 
+.auth-footer {
+  margin: 14px 0 0;
+}
+
+.privacy-card {
+  position: relative;
+  z-index: 1;
+  max-width: 620px;
+  text-align: left;
+  padding: 28px 24px;
+  color: var(--text);
+  box-shadow: 0 24px 56px rgba(3, 8, 26, 0.45);
+}
+
+.privacy-body {
+  display: grid;
+  gap: 14px;
+}
+
+.privacy-body p {
+  margin: 4px 0 0;
+  color: var(--muted);
+  font-size: 0.95rem;
+}
+
+.privacy-body a {
+  color: var(--blue-600);
+  font-weight: 600;
+}
+
 .brand-mark {
   width: 54px;
   height: 54px;
