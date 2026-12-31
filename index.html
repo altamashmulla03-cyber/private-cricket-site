@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
-  <meta name="theme-color" content="#0b1638">
+  <meta name="theme-color" content="#0a1538">
   <link rel="icon" href="data:,">
   <title>Club Cricket</title>
   <link rel="stylesheet" href="./style.css">
@@ -26,17 +26,19 @@
           </svg>
         </div>
         <h1>Club Cricket</h1>
-        <p class="subtitle">Private group match hub for live scores, stream, and highlights.</p>
+        <p class="subtitle">Sign in to watch your group's live match stream, scoreboard, and highlights.</p>
 
         <p id="auth-error" class="error-banner" role="alert" hidden></p>
 
-        <button id="sign-in-btn" type="button" class="btn btn-google">
-          <svg class="google-icon" viewBox="0 0 24 24" width="20" height="20" aria-hidden="true">
-            <path fill="#4285F4" d="M23.745 12.27c0-.7-.06-1.4-.19-2.07H12v4.51h6.6c-.29 1.52-1.14 2.82-2.4 3.68v3.05h3.88c2.27-2.09 3.665-5.17 3.665-9.17Z" />
-            <path fill="#34A853" d="M12 24c3.24 0 5.95-1.08 7.93-2.91l-3.88-3.05c-1.08.72-2.45 1.16-4.05 1.16-3.12 0-5.77-2.11-6.72-4.96H1.29v3.14C3.26 21.3 7.31 24 12 24Z" />
-            <path fill="#FBBC05" d="M5.28 14.24c-.24-.72-.38-1.49-.38-2.24s.14-1.52.38-2.24V6.62H1.29C.47 8.24 0 10.06 0 12s.47 3.76 1.29 5.38l3.99-3.14Z" />
-            <path fill="#EA4335" d="M12 4.75c1.77 0 3.35.61 4.6 1.8l3.42-3.42C17.95 1.19 15.24 0 12 0 7.31 0 3.26 2.7 1.29 6.62l3.99 3.14c.95-2.85 3.6-4.96 6.72-4.96Z" />
-          </svg>
+        <button id="sign-in-btn" type="button" class="btn btn-google btn-pill">
+          <span class="google-badge" aria-hidden="true">
+            <svg viewBox="0 0 24 24" width="16" height="16">
+              <path fill="#4285F4" d="M23.745 12.27c0-.7-.06-1.4-.19-2.07H12v4.51h6.6c-.29 1.52-1.14 2.82-2.4 3.68v3.05h3.88c2.27-2.09 3.665-5.17 3.665-9.17Z" />
+              <path fill="#34A853" d="M12 24c3.24 0 5.95-1.08 7.93-2.91l-3.88-3.05c-1.08.72-2.45 1.16-4.05 1.16-3.12 0-5.77-2.11-6.72-4.96H1.29v3.14C3.26 21.3 7.31 24 12 24Z" />
+              <path fill="#FBBC05" d="M5.28 14.24c-.24-.72-.38-1.49-.38-2.24s.14-1.52.38-2.24V6.62H1.29C.47 8.24 0 10.06 0 12s.47 3.76 1.29 5.38l3.99-3.14Z" />
+              <path fill="#EA4335" d="M12 4.75c1.77 0 3.35.61 4.6 1.8l3.42-3.42C17.95 1.19 15.24 0 12 0 7.31 0 3.26 2.7 1.29 6.62l3.99 3.14c.95-2.85 3.6-4.96 6.72-4.96Z" />
+            </svg>
+          </span>
           <span>Sign in with Google</span>
         </button>
 
@@ -71,26 +73,85 @@
         <header class="topbar">
           <div class="topbar-inner">
             <div class="topbar-title-group">
-              <span class="topbar-title">Club Cricket</span>
+              <a href="./index.html" class="brand-wordmark">
+                <span class="brand-crest" aria-hidden="true">
+                  <svg viewBox="0 0 32 32" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round">
+                    <path d="M10 26V8m6 18V8m6 18V8M8 8h16" />
+                  </svg>
+                </span>
+                <span class="brand-stack">
+                  <span class="brand-line-top">Club</span>
+                  <span class="brand-line-bottom">Cricket</span>
+                </span>
+              </a>
               <span id="member-role" class="role-badge"></span>
             </div>
             <div class="topbar-actions">
               <span id="member-email" class="user-email"></span>
-              <a href="./highlights.html" class="btn btn-nav btn-compact">Highlights</a>
-              <a id="scorer-link" href="./scorer.html" class="btn btn-nav-primary btn-compact" hidden>Scorer</a>
-              <button id="sign-out-btn" type="button" class="btn btn-nav btn-compact">Sign out</button>
+              <a href="./highlights.html" class="btn btn-nav btn-compact btn-pill">Highlights</a>
+              <a id="scorer-link" href="./scorer.html" class="btn btn-nav-primary btn-compact btn-pill" hidden>Scorer</a>
+              <button id="sign-out-btn" type="button" class="btn btn-nav btn-compact btn-pill">Sign out</button>
             </div>
           </div>
         </header>
 
         <div class="hero-banner">
           <div class="hero-inner">
-            <h1 class="hero-title">Live Match Hub</h1>
-            <p class="hero-subtitle">Unlisted match stream and real-time group scoreboard.</p>
+            <span class="hero-kicker">Private Group Broadcast</span>
+            <h1 class="hero-title">Match <span class="hero-accent">Live Hub</span></h1>
+            <p class="hero-subtitle">Unlisted match stream, real-time scoreboard, and match highlight clips.</p>
+            <div class="hero-actions">
+              <a href="#stream-card" class="btn btn-accent btn-compact btn-pill">Watch Stream →</a>
+              <a href="./highlights.html" class="btn btn-hero-glass btn-compact btn-pill">Explore Highlights</a>
+            </div>
           </div>
         </div>
 
         <div id="member-grid" class="container member-grid">
+          <!-- 3 Dark Feature Jump Cards -->
+          <div class="feature-strip card-full">
+            <a href="#stream-card" class="feature-tile">
+              <div>
+                <div class="feature-icon-box" aria-hidden="true">
+                  <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                    <polygon points="5 3 19 12 5 21 5 3" />
+                  </svg>
+                </div>
+                <h3 class="feature-title">Live Stream</h3>
+                <p class="feature-desc">Watch the unlisted match broadcast.</p>
+              </div>
+              <span class="feature-cta">Watch Live →</span>
+            </a>
+
+            <a href="#scoreboard-card" class="feature-tile">
+              <div>
+                <div class="feature-icon-box" aria-hidden="true">
+                  <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                    <path d="M3 3v18h18" />
+                    <path d="M7 14l4-4 4 3 5-6" />
+                  </svg>
+                </div>
+                <h3 class="feature-title">Live Score</h3>
+                <p class="feature-desc">Ball-by-ball runs, wickets &amp; overs.</p>
+              </div>
+              <span class="feature-cta">View Score →</span>
+            </a>
+
+            <a href="./highlights.html" class="feature-tile">
+              <div>
+                <div class="feature-icon-box" aria-hidden="true">
+                  <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                    <rect x="2" y="4" width="20" height="16" rx="2" />
+                    <path d="M10 9l5 3-5 3V9z" />
+                  </svg>
+                </div>
+                <h3 class="feature-title">Highlights</h3>
+                <p class="feature-desc">Replay wickets, boundaries &amp; clips.</p>
+              </div>
+              <span class="feature-cta">Open Clips →</span>
+            </a>
+          </div>
+
           <!-- Live Stream above the score -->
           <article id="stream-card" class="card card-full">
             <div class="card-header">
@@ -116,8 +177,8 @@
             </div>
           </article>
 
-          <!-- Live Scoreboard -->
-          <article class="card card-full scoreboard-card" aria-live="polite">
+          <!-- Live Scoreboard with Stat Tiles -->
+          <article id="scoreboard-card" class="card card-full scoreboard-card" aria-live="polite">
             <div class="card-header">
               <h2>Live Score</h2>
               <span id="realtime-status" class="live-pill live-pill--connecting">Connecting…</span>
@@ -128,20 +189,88 @@
             <p id="no-match-state" class="muted" hidden>No match created yet.</p>
 
             <div id="scoreboard-content" class="scoreboard-content" hidden>
-              <div class="match-meta">
-                <span id="match-title" class="match-title"></span>
-                <span id="match-batting-team" class="batting-team"></span>
-              </div>
+              <div class="scoreboard-split">
+                <div>
+                  <div class="match-meta">
+                    <span id="match-title" class="match-title"></span>
+                    <span id="match-batting-team" class="batting-team"></span>
+                  </div>
 
-              <div class="score-row">
-                <span id="match-score" class="score-value">0/0</span>
-                <span id="match-overs" class="overs-badge">0.0 ov</span>
-              </div>
+                  <div class="score-row">
+                    <span id="match-score" class="score-value">0/0</span>
+                    <span id="match-overs" class="overs-badge">0.0 ov</span>
+                  </div>
 
-              <p id="match-target-line" class="target-line" hidden></p>
+                  <p id="match-target-line" class="target-line" hidden></p>
+                </div>
+
+                <div class="stat-tiles-grid">
+                  <div class="stat-tile">
+                    <div class="stat-icon" aria-hidden="true">
+                      <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M12 2v20M2 12h20" /></svg>
+                    </div>
+                    <span id="stat-runs" class="stat-num">0</span>
+                    <span class="stat-label">Runs</span>
+                  </div>
+                  <div class="stat-tile">
+                    <div class="stat-icon stat-icon--amber" aria-hidden="true">
+                      <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M7 20V5m5 15V5m5 15V5" /></svg>
+                    </div>
+                    <span id="stat-wickets" class="stat-num">0</span>
+                    <span class="stat-label">Wickets</span>
+                  </div>
+                  <div class="stat-tile">
+                    <div class="stat-icon" aria-hidden="true">
+                      <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.2"><circle cx="12" cy="12" r="9" /><path d="M12 7v5l3 2" /></svg>
+                    </div>
+                    <span id="stat-overs" class="stat-num">0.0</span>
+                    <span class="stat-label">Overs</span>
+                  </div>
+                  <div class="stat-tile">
+                    <div class="stat-icon stat-icon--amber" aria-hidden="true">
+                      <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.2"><circle cx="12" cy="12" r="8" /><circle cx="12" cy="12" r="3" /></svg>
+                    </div>
+                    <span id="stat-target" class="stat-num">—</span>
+                    <span class="stat-label">Target</span>
+                  </div>
+                </div>
+              </div>
             </div>
           </article>
         </div>
+
+        <footer class="site-footer">
+          <div class="footer-inner">
+            <div>
+              <div class="brand-wordmark">
+                <span class="brand-crest" aria-hidden="true">
+                  <svg viewBox="0 0 32 32" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round">
+                    <path d="M10 26V8m6 18V8m6 18V8M8 8h16" />
+                  </svg>
+                </span>
+                <span class="brand-stack">
+                  <span class="brand-line-top">Club</span>
+                  <span class="brand-line-bottom">Cricket</span>
+                </span>
+              </div>
+              <p class="footer-copy">Private group streaming &amp; live cricket scoreboard.</p>
+            </div>
+
+            <div>
+              <p class="footer-heading">Quick Links</p>
+              <div class="footer-links">
+                <a href="./index.html">Live Hub</a>
+                <a href="./highlights.html">Highlights</a>
+                <a href="./privacy.html">Privacy Policy</a>
+              </div>
+            </div>
+
+            <div>
+              <p class="footer-heading">Group Access</p>
+              <p class="footer-copy">Approved members only · Google Sign-In + RLS</p>
+            </div>
+          </div>
+        </footer>
       </section>
     </template>
 

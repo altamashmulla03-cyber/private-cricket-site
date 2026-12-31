@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
-  <meta name="theme-color" content="#0b1638">
+  <meta name="theme-color" content="#0a1538">
   <link rel="icon" href="data:,">
   <title>Highlights · Club Cricket</title>
   <link rel="stylesheet" href="./style.css">
@@ -30,15 +30,21 @@
 
         <p id="auth-error" class="error-banner" role="alert" hidden></p>
 
-        <button id="sign-in-btn" type="button" class="btn btn-google">
-          <svg class="google-icon" viewBox="0 0 24 24" width="20" height="20" aria-hidden="true">
-            <path fill="#4285F4" d="M23.745 12.27c0-.7-.06-1.4-.19-2.07H12v4.51h6.6c-.29 1.52-1.14 2.82-2.4 3.68v3.05h3.88c2.27-2.09 3.665-5.17 3.665-9.17Z" />
-            <path fill="#34A853" d="M12 24c3.24 0 5.95-1.08 7.93-2.91l-3.88-3.05c-1.08.72-2.45 1.16-4.05 1.16-3.12 0-5.77-2.11-6.72-4.96H1.29v3.14C3.26 21.3 7.31 24 12 24Z" />
-            <path fill="#FBBC05" d="M5.28 14.24c-.24-.72-.38-1.49-.38-2.24s.14-1.52.38-2.24V6.62H1.29C.47 8.24 0 10.06 0 12s.47 3.76 1.29 5.38l3.99-3.14Z" />
-            <path fill="#EA4335" d="M12 4.75c1.77 0 3.35.61 4.6 1.8l3.42-3.42C17.95 1.19 15.24 0 12 0 7.31 0 3.26 2.7 1.29 6.62l3.99 3.14c.95-2.85 3.6-4.96 6.72-4.96Z" />
-          </svg>
+        <button id="sign-in-btn" type="button" class="btn btn-google btn-pill">
+          <span class="google-badge" aria-hidden="true">
+            <svg viewBox="0 0 24 24" width="16" height="16">
+              <path fill="#4285F4" d="M23.745 12.27c0-.7-.06-1.4-.19-2.07H12v4.51h6.6c-.29 1.52-1.14 2.82-2.4 3.68v3.05h3.88c2.27-2.09 3.665-5.17 3.665-9.17Z" />
+              <path fill="#34A853" d="M12 24c3.24 0 5.95-1.08 7.93-2.91l-3.88-3.05c-1.08.72-2.45 1.16-4.05 1.16-3.12 0-5.77-2.11-6.72-4.96H1.29v3.14C3.26 21.3 7.31 24 12 24Z" />
+              <path fill="#FBBC05" d="M5.28 14.24c-.24-.72-.38-1.49-.38-2.24s.14-1.52.38-2.24V6.62H1.29C.47 8.24 0 10.06 0 12s.47 3.76 1.29 5.38l3.99-3.14Z" />
+              <path fill="#EA4335" d="M12 4.75c1.77 0 3.35.61 4.6 1.8l3.42-3.42C17.95 1.19 15.24 0 12 0 7.31 0 3.26 2.7 1.29 6.62l3.99 3.14c.95-2.85 3.6-4.96 6.72-4.96Z" />
+            </svg>
+          </span>
           <span>Sign in with Google</span>
         </button>
+
+        <p class="auth-footer">
+          <a href="./privacy.html" class="btn-link">Privacy Policy</a>
+        </p>
       </div>
     </section>
 
@@ -67,22 +73,33 @@
         <header class="topbar">
           <div class="topbar-inner">
             <div class="topbar-title-group">
-              <span class="topbar-title">Highlights</span>
+              <a href="./index.html" class="brand-wordmark">
+                <span class="brand-crest" aria-hidden="true">
+                  <svg viewBox="0 0 32 32" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round">
+                    <path d="M10 26V8m6 18V8m6 18V8M8 8h16" />
+                  </svg>
+                </span>
+                <span class="brand-stack">
+                  <span class="brand-line-top">Club</span>
+                  <span class="brand-line-bottom">Highlights</span>
+                </span>
+              </a>
               <span id="highlights-role" class="role-badge"></span>
             </div>
             <div class="topbar-actions">
               <span id="highlights-email" class="user-email"></span>
-              <a href="./index.html" class="btn btn-nav btn-compact">Live View</a>
-              <a id="scorer-link" href="./scorer.html" class="btn btn-nav-primary btn-compact" hidden>Scorer</a>
-              <button id="sign-out-btn" type="button" class="btn btn-nav btn-compact">Sign out</button>
+              <a href="./index.html" class="btn btn-nav btn-compact btn-pill">Live View</a>
+              <a id="scorer-link" href="./scorer.html" class="btn btn-nav-primary btn-compact btn-pill" hidden>Scorer</a>
+              <button id="sign-out-btn" type="button" class="btn btn-nav btn-compact btn-pill">Sign out</button>
             </div>
           </div>
         </header>
 
         <div class="hero-banner">
           <div class="hero-inner">
-            <h1 class="hero-title">Match Highlights</h1>
-            <p class="hero-subtitle">Replay key moments and match clips by fixture.</p>
+            <span class="hero-kicker">Glimpse Archive</span>
+            <h1 class="hero-title">Match <span class="hero-accent">Highlights</span></h1>
+            <p class="hero-subtitle">Relive the moments and replay clips grouped by fixture.</p>
           </div>
         </div>
 
@@ -95,6 +112,39 @@
 
           <div id="highlights-groups" class="scorer-stack"></div>
         </div>
+
+        <footer class="site-footer">
+          <div class="footer-inner">
+            <div>
+              <div class="brand-wordmark">
+                <span class="brand-crest" aria-hidden="true">
+                  <svg viewBox="0 0 32 32" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round">
+                    <path d="M10 26V8m6 18V8m6 18V8M8 8h16" />
+                  </svg>
+                </span>
+                <span class="brand-stack">
+                  <span class="brand-line-top">Club</span>
+                  <span class="brand-line-bottom">Cricket</span>
+                </span>
+              </div>
+              <p class="footer-copy">Private group streaming &amp; match highlight clips.</p>
+            </div>
+
+            <div>
+              <p class="footer-heading">Quick Links</p>
+              <div class="footer-links">
+                <a href="./index.html">Live Hub</a>
+                <a href="./highlights.html">Highlights</a>
+                <a href="./privacy.html">Privacy Policy</a>
+              </div>
+            </div>
+
+            <div>
+              <p class="footer-heading">Group Access</p>
+              <p class="footer-copy">Approved members only · Google Sign-In + RLS</p>
+            </div>
+          </div>
+        </footer>
       </section>
     </template>
 

@@ -281,6 +281,10 @@
     const matchScoreEl = fragment.getElementById('match-score');
     const matchOversEl = fragment.getElementById('match-overs');
     const matchTargetLineEl = fragment.getElementById('match-target-line');
+    const statRunsEl = fragment.getElementById('stat-runs');
+    const statWicketsEl = fragment.getElementById('stat-wickets');
+    const statOversEl = fragment.getElementById('stat-overs');
+    const statTargetEl = fragment.getElementById('stat-target');
 
     memberRoleEl.textContent = roleText;
     memberEmailEl.textContent = emailText;
@@ -318,6 +322,10 @@
       matchScoreEl,
       matchOversEl,
       matchTargetLineEl,
+      statRunsEl,
+      statWicketsEl,
+      statOversEl,
+      statTargetEl,
     };
 
     if (roleText === 'admin') {
@@ -496,6 +504,10 @@
         memberRefs.matchOversEl.textContent = '0.0 ov';
         memberRefs.matchTargetLineEl.textContent = '';
         memberRefs.matchTargetLineEl.hidden = true;
+        memberRefs.statRunsEl.textContent = '0';
+        memberRefs.statWicketsEl.textContent = '0';
+        memberRefs.statOversEl.textContent = '0.0';
+        memberRefs.statTargetEl.textContent = '—';
         return;
       }
 
@@ -513,6 +525,9 @@
       memberRefs.matchBattingTeamEl.textContent = battingTeam ? `${battingTeam} batting` : 'Batting';
       memberRefs.matchScoreEl.textContent = `${runs}/${wickets}`;
       memberRefs.matchOversEl.textContent = `${overs} ov`;
+      memberRefs.statRunsEl.textContent = String(runs);
+      memberRefs.statWicketsEl.textContent = String(wickets);
+      memberRefs.statOversEl.textContent = overs;
 
       if (latestMatch.target !== null && latestMatch.target !== undefined) {
         const target = Number(latestMatch.target);
@@ -524,12 +539,14 @@
               : 'Target reached';
           memberRefs.matchTargetLineEl.textContent = `Target ${target} · ${chaseText}`;
           memberRefs.matchTargetLineEl.hidden = false;
+          memberRefs.statTargetEl.textContent = String(target);
           return;
         }
       }
 
       memberRefs.matchTargetLineEl.textContent = '1st Innings';
       memberRefs.matchTargetLineEl.hidden = false;
+      memberRefs.statTargetEl.textContent = '1st Inn';
     });
   }
 

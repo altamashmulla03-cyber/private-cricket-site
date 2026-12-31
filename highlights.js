@@ -48,6 +48,7 @@
 
   let highlightsRefs = null;
   let addClipRefs = null;
+  let latestMatches = [];
 
   function withAppMutation(fn) {
     isAppUpdating = true;
@@ -509,12 +510,34 @@
     titleEl.textContent = (clip.title || '').trim() || 'Highlight clip';
     header.appendChild(titleEl);
 
+    let editForm = null;
+
     if (currentRole === 'admin') {
+      const actions = document.createElement('div');
+      actions.className = 'clip-actions';
+
+      const editBtn = document.createElement('button');
+      editBtn.type = 'button';
+      editBtn.className = 'btn btn-secondary btn-compact';
+      editBtn.textContent = 'Edit';
+
       const deleteBtn = document.createElement('button');
       deleteBtn.type = 'button';
       deleteBtn.className = 'btn btn-secondary btn-compact';
       deleteBtn.textContent = 'Remove';
       let confirmArmed = false;
+
+      editBtn.addEventListener('click', () => {
+        if (currentRole !== 'admin') {
+          triggerLocalLockdown();
+          return;
+        }
+        if (editForm) {
+          withAppMutation(() => {
+            editForm.hidden = !editForm.hidden;
+          });
+        }
+      });
 
       deleteBtn.addEventListener('click', async () => {
         if (currentRole !== 'admin') {
@@ -561,7 +584,144 @@
         }
       });
 
-      header.appendChild(deleteBtn);
+      actions.append(editBtn, deleteBtn);
+      header.appendChild(actions);
+
+      // Inline edit form (admin only)
+      editForm = document.createElement('form');
+      editForm.className = 'setup-form clip-edit-form';
+      editForm.noValidate = true;
+      editForm.hidden = true;
+
+      const editErr = document.createElement('p');
+      editErr.className = 'error-banner';
+      editErr.hidden = true;
+
+      const matchField = document.createElement('label');
+      matchField.className = 'field';
+      const matchLbl = document.createElement('span');
+      matchLbl.className = 'field-label';
+      matchLbl.textContent = 'Match';
+      const matchSel = document.createElement('select');
+      matchSel.className = 'input';
+
+      latestMatches.forEach((m) => {
+        const opt = document.createElement('option');
+        opt.value = String(m.id);
+        opt.textContent = ((m.title || '').trim() || `Match #${m.id}`) + ` (#${m.id})`;
+        matchSel.appendChild(opt);
+      });
+      const noneOpt = document.createElement('option');
+      noneOpt.value = '';
+      noneOpt.textContent = 'General (no specific match)';
+      matchSel.appendChild(noneOpt);
+      matchSel.value =
+        clip.match_id !== null && clip.match_id !== undefined ? String(clip.match_id) : '';
+      matchField.append(matchLbl, matchSel);
+
+      const titleField = document.createElement('label');
+      titleField.className = 'field';
+      const titleLbl = document.createElement('span');
+      titleLbl.className = 'field-label';
+      titleLbl.textContent = 'Clip title';
+      const titleInput = document.createElement('input');
+      titleInput.className = 'input';
+      titleInput.type = 'text';
+      titleInput.maxLength = 120;
+      titleInput.value = (clip.title || '').trim();
+      titleField.append(titleLbl, titleInput);
+
+      const urlField = document.createElement('label');
+      urlField.className = 'field';
+      const urlLbl = document.createElement('span');
+      urlLbl.className = 'field-label';
+      urlLbl.textContent = 'YouTube link or video ID';
+      const urlInput = document.createElement('input');
+      urlInput.className = 'input';
+      urlInput.type = 'text';
+      urlInput.maxLength = 200;
+      urlInput.value = clip.video_id ? String(clip.video_id).trim() : '';
+      urlField.append(urlLbl, urlInput);
+
+      const btnRow = document.createElement('div');
+      btnRow.className = 'action-row';
+      const saveEditBtn = document.createElement('button');
+      saveEditBtn.type = 'submit';
+      saveEditBtn.className = 'btn btn-primary btn-compact';
+      saveEditBtn.textContent = 'Save';
+      const cancelEditBtn = document.createElement('button');
+      cancelEditBtn.type = 'button';
+      cancelEditBtn.className = 'btn btn-secondary btn-compact';
+      cancelEditBtn.textContent = 'Cancel';
+      btnRow.append(saveEditBtn, cancelEditBtn);
+
+      cancelEditBtn.addEventListener('click', () => {
+        withAppMutation(() => {
+          editErr.textContent = '';
+          editErr.hidden = true;
+          editForm.hidden = true;
+        });
+      });
+
+      editForm.addEventListener('submit', async (e) => {
+        e.preventDefault();
+        if (currentRole !== 'admin') {
+          triggerLocalLockdown();
+          return;
+        }
+
+        const nextTitle = titleInput.value.trim();
+        if (!nextTitle) {
+          editErr.textContent = 'Enter a clip title.';
+          editErr.hidden = false;
+          titleInput.focus();
+          return;
+        }
+
+        const nextVideoId = extractYouTubeVideoId(urlInput.value);
+        if (!nextVideoId) {
+          editErr.textContent = 'Enter a valid YouTube link or 11-character video ID.';
+          editErr.hidden = false;
+          urlInput.focus();
+          return;
+        }
+
+        const rawMatch = matchSel.value.trim();
+        const nextMatchId = rawMatch ? Number.parseInt(rawMatch, 10) : null;
+
+        editErr.textContent = '';
+        editErr.hidden = true;
+        saveEditBtn.disabled = true;
+        saveEditBtn.textContent = 'Saving…';
+
+        try {
+          const { error } = await supabaseClient
+            .from('highlights')
+            .update({
+              match_id: Number.isFinite(nextMatchId) ? nextMatchId : null,
+              title: nextTitle,
+              video_id: nextVideoId,
+            })
+            .eq('id', clip.id);
+
+          if (error) {
+            editErr.textContent = error.message || 'Unable to update clip.';
+            editErr.hidden = false;
+            saveEditBtn.disabled = false;
+            saveEditBtn.textContent = 'Save';
+            return;
+          }
+
+          await loadHighlightsData();
+        } catch (err) {
+          editErr.textContent = (err && err.message) || 'Unable to update clip.';
+          editErr.hidden = false;
+          saveEditBtn.disabled = false;
+          saveEditBtn.textContent = 'Save';
+        }
+      });
+
+      editForm.append(editErr, matchField, titleField, urlField, btnRow);
     }
 
     item.appendChild(header);
@@ -587,6 +747,10 @@
       invalidMsg.className = 'muted';
       invalidMsg.textContent = 'Invalid YouTube video ID.';
       item.appendChild(invalidMsg);
+    }
+
+    if (editForm) {
+      item.appendChild(editForm);
     }
 
     return item;
@@ -711,6 +875,7 @@
 
       const matches = matchesRes.data || [];
       const clips = clipsRes.data || [];
+      latestMatches = matches;
 
       if (currentRole === 'admin') {
         populateMatchSelect(matches);
