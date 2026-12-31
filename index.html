@@ -90,12 +90,12 @@
           </div>
         </div>
 
-        <div class="container member-grid">
-          <!-- Unlisted YouTube Live Stream above the score -->
+        <div id="member-grid" class="container member-grid">
+          <!-- Live Stream above the score -->
           <article id="stream-card" class="card card-full">
             <div class="card-header">
               <h2>Live Stream</h2>
-              <span class="pill">Unlisted</span>
+              <span id="stream-badge" class="pill">Unlisted</span>
             </div>
 
             <p id="no-stream-state" class="muted" hidden>No live stream linked for the current match.</p>
@@ -108,6 +108,11 @@
                 referrerpolicy="strict-origin-when-cross-origin"
                 allowfullscreen
               ></iframe>
+            </div>
+
+            <div id="external-stream-bar" class="external-stream-bar" hidden>
+              <span class="muted">If the embedded player is blocked by the host site, open it directly:</span>
+              <a id="external-stream-link" class="btn btn-secondary btn-compact" target="_blank" rel="noopener noreferrer">Open Stream</a>
             </div>
           </article>
 
@@ -140,29 +145,121 @@
       </section>
     </template>
 
-    <!-- Admin-only stream editor (mounted only when my_role() === 'admin' and a match exists) -->
-    <template id="admin-stream-tpl">
-      <form id="admin-stream-form" class="setup-form stream-admin-form" novalidate>
-        <p id="stream-admin-error" class="error-banner" role="alert" hidden></p>
-        <p id="stream-admin-status" class="scorer-status" hidden></p>
-
-        <label class="field">
-          <span class="field-label">Set YouTube stream link or video ID (Admin)</span>
-          <input
-            id="stream-id-input"
-            class="input"
-            type="text"
-            maxlength="200"
-            autocomplete="off"
-            placeholder="Paste YouTube URL or 11-char video ID"
-          >
-        </label>
-
-        <div class="action-row">
-          <button id="save-stream-btn" type="submit" class="btn btn-primary">Save Stream</button>
-          <button id="clear-stream-btn" type="button" class="btn btn-secondary">Clear Stream</button>
+    <!-- Admin-only Stream & Scoreboard controls (mounted only when my_role() === 'admin') -->
+    <template id="admin-hub-tpl">
+      <article id="admin-hub-card" class="card card-full">
+        <div class="card-header">
+          <h2>Admin Stream &amp; Scoreboard</h2>
+          <span class="pill">Admin</span>
         </div>
-      </form>
+
+        <form id="admin-hub-form" class="setup-form" novalidate>
+          <p id="admin-hub-error" class="error-banner" role="alert" hidden></p>
+          <p id="admin-hub-status" class="scorer-status" hidden></p>
+
+          <div class="form-grid">
+            <label class="field">
+              <span class="field-label">Match title</span>
+              <input
+                id="admin-match-title"
+                class="input"
+                type="text"
+                maxlength="100"
+                autocomplete="off"
+                placeholder="e.g. Sunday Morning T20"
+              >
+            </label>
+
+            <label class="field">
+              <span class="field-label">Stream link (YouTube or https:// website)</span>
+              <input
+                id="admin-stream-url"
+                class="input"
+                type="text"
+                maxlength="500"
+                autocomplete="off"
+                placeholder="YouTube link/ID or https:// stream URL"
+              >
+            </label>
+          </div>
+
+          <div class="form-grid">
+            <label class="field">
+              <span class="field-label">Batting team</span>
+              <input
+                id="admin-batting-team"
+                class="input"
+                type="text"
+                maxlength="80"
+                autocomplete="off"
+                placeholder="e.g. Team A"
+              >
+            </label>
+
+            <label class="field">
+              <span class="field-label">Target (blank in 1st innings)</span>
+              <input
+                id="admin-target"
+                class="input"
+                type="number"
+                inputmode="numeric"
+                min="1"
+                step="1"
+                placeholder="Blank for 1st innings"
+              >
+            </label>
+          </div>
+
+          <div class="form-grid-3">
+            <label class="field">
+              <span class="field-label">Runs</span>
+              <input
+                id="admin-runs"
+                class="input"
+                type="number"
+                inputmode="numeric"
+                min="0"
+                step="1"
+                value="0"
+              >
+            </label>
+
+            <label class="field">
+              <span class="field-label">Wickets</span>
+              <input
+                id="admin-wickets"
+                class="input"
+                type="number"
+                inputmode="numeric"
+                min="0"
+                step="1"
+                value="0"
+              >
+            </label>
+
+            <label class="field">
+              <span class="field-label">
+                Legal balls <span id="admin-overs-preview" class="muted-inline">(0.0 ov)</span>
+              </span>
+              <input
+                id="admin-legal-balls"
+                class="input"
+                type="number"
+                inputmode="numeric"
+                min="0"
+                step="1"
+                value="0"
+              >
+            </label>
+          </div>
+
+          <div class="action-row">
+            <button id="admin-save-btn" type="submit" class="btn btn-primary">Save to Live Hub</button>
+            <button id="admin-new-match-btn" type="button" class="btn btn-secondary">Create New Match</button>
+            <button id="admin-clear-stream-btn" type="button" class="btn btn-secondary">Clear Stream</button>
+          </div>
+        </form>
+      </article>
     </template>
   </main>
 

@@ -1,6 +1,8 @@
 (() => {
   'use strict';
 
+  const MATCH_COLUMNS =
+    'id, title, stream_video_id, batting_team, runs, wickets, legal_balls, target';
   const YOUTUBE_ID_RE = /^[A-Za-z0-9_-]{11}$/;
   const ALLOWED_YT_HOSTS = new Set([
     'youtube.com',
@@ -17,7 +19,7 @@
   const nonMemberView = document.getElementById('non-member-view');
   const errorView = document.getElementById('error-view');
   const memberTpl = document.getElementById('member-tpl');
-  const adminStreamTpl = document.getElementById('admin-stream-tpl');
+  const adminHubTpl = document.getElementById('admin-hub-tpl');
 
   const staticViews = {
     loading: loadingView,
@@ -43,12 +45,12 @@
   let initialAuthHandled = false;
   let latestMatch = null;
   let matchChannel = null;
-  let isSavingStream = false;
+  let isSavingAdmin = false;
   let isLockedDown = false;
   let isAppUpdating = false;
 
   let memberRefs = null;
-  let adminStreamRefs = null;
+  let adminHubRefs = null;
   let tamperObserver = null;
 
   function withAppMutation(fn) {
@@ -112,44 +114,137 @@
     return YOUTUBE_ID_RE.test(candidate) ? candidate : null;
   }
 
-  function unmountAdminStreamForm() {
-    if (!adminStreamRefs) return;
-    withAppMutation(() => {
-      adminStreamRefs.form.remove();
-    });
-    adminStreamRefs = null;
+  function parseStreamInput(rawInput) {
+    const trimmed = String(rawInput || '').trim();
+    if (!trimmed) {
+      return { ok: true, value: null };
+    }
+
+    const ytId = extractYouTubeVideoId(trimmed);
+    if (ytId) {
+      return { ok: true, value: ytId };
+    }
+
+    let parsed;
+    try {
+      parsed = new URL(trimmed);
+    } catch (_err) {
+      return {
+        ok: false,
+        error: 'Enter a valid YouTube link/ID or a full https:// stream URL.',
+      };
+    }
+
+    if (parsed.protocol !== 'https:') {
+      return {
+        ok: false,
+        error: 'External stream URLs must use https:// (or paste a YouTube link/ID).',
+      };
+    }
+
+    const normalized = parsed.href;
+    if (normalized.length > 500 || /[\s<>"{}|\\^`]/.test(normalized)) {
+      return { ok: false, error: 'Stream URL contains unsupported characters or is too long.' };
+    }
+
+    return { ok: true, value: normalized };
   }
 
-  function mountAdminStreamForm() {
-    if (currentRole !== 'admin' || !memberRefs || adminStreamRefs) return;
+  function classifyStoredStream(rawValue) {
+    const trimmed = String(rawValue || '').trim();
+    if (!trimmed) return null;
 
-    const fragment = adminStreamTpl.content.cloneNode(true);
-    const form = fragment.getElementById('admin-stream-form');
-    const streamIdInput = fragment.getElementById('stream-id-input');
-    const streamAdminErrorEl = fragment.getElementById('stream-admin-error');
-    const streamAdminStatusEl = fragment.getElementById('stream-admin-status');
-    const saveStreamBtn = fragment.getElementById('save-stream-btn');
-    const clearStreamBtn = fragment.getElementById('clear-stream-btn');
+    if (YOUTUBE_ID_RE.test(trimmed)) {
+      return {
+        kind: 'youtube',
+        embedUrl: `https://www.youtube-nocookie.com/embed/${trimmed}?rel=0`,
+        key: `yt:${trimmed}`,
+        displayValue: trimmed,
+      };
+    }
 
-    form.addEventListener('submit', handleSaveStream);
-    clearStreamBtn.addEventListener('click', () => saveStreamVideoId(null));
+    try {
+      const parsed = new URL(trimmed);
+      if (parsed.protocol === 'https:' && parsed.hostname) {
+        return {
+          kind: 'https',
+          embedUrl: parsed.href,
+          key: `https:${parsed.href}`,
+          displayValue: parsed.href,
+        };
+      }
+    } catch (_err) {}
+
+    return null;
+  }
+
+  function unmountAdminHub() {
+    if (!adminHubRefs) return;
+    withAppMutation(() => {
+      adminHubRefs.card.remove();
+    });
+    adminHubRefs = null;
+  }
+
+  function mountAdminHub() {
+    if (currentRole !== 'admin' || !memberRefs || adminHubRefs) return;
+
+    const fragment = adminHubTpl.content.cloneNode(true);
+    const card = fragment.getElementById('admin-hub-card');
+    const form = fragment.getElementById('admin-hub-form');
+    const errorEl = fragment.getElementById('admin-hub-error');
+    const statusEl = fragment.getElementById('admin-hub-status');
+    const matchTitleInput = fragment.getElementById('admin-match-title');
+    const streamUrlInput = fragment.getElementById('admin-stream-url');
+    const battingTeamInput = fragment.getElementById('admin-batting-team');
+    const targetInput = fragment.getElementById('admin-target');
+    const runsInput = fragment.getElementById('admin-runs');
+    const wicketsInput = fragment.getElementById('admin-wickets');
+    const legalBallsInput = fragment.getElementById('admin-legal-balls');
+    const oversPreviewEl = fragment.getElementById('admin-overs-preview');
+    const saveBtn = fragment.getElementById('admin-save-btn');
+    const newMatchBtn = fragment.getElementById('admin-new-match-btn');
+    const clearStreamBtn = fragment.getElementById('admin-clear-stream-btn');
+
+    const updateOversPreview = () => {
+      const val = Number.parseInt(legalBallsInput.value || '0', 10);
+      oversPreviewEl.textContent = `(${formatOvers(Number.isFinite(val) ? val : 0)} ov)`;
+    };
+
+    legalBallsInput.addEventListener('input', updateOversPreview);
+    form.addEventListener('submit', (e) => {
+      e.preventDefault();
+      saveAdminMatch({ createNew: false });
+    });
+    newMatchBtn.addEventListener('click', () => saveAdminMatch({ createNew: true }));
+    clearStreamBtn.addEventListener('click', clearAdminStream);
 
     withAppMutation(() => {
-      memberRefs.streamCard.appendChild(fragment);
+      memberRefs.grid.appendChild(fragment);
     });
 
-    adminStreamRefs = {
+    adminHubRefs = {
+      card,
       form,
-      streamIdInput,
-      streamAdminErrorEl,
-      streamAdminStatusEl,
-      saveStreamBtn,
+      errorEl,
+      statusEl,
+      matchTitleInput,
+      streamUrlInput,
+      battingTeamInput,
+      targetInput,
+      runsInput,
+      wicketsInput,
+      legalBallsInput,
+      oversPreviewEl,
+      saveBtn,
+      newMatchBtn,
       clearStreamBtn,
+      updateOversPreview,
     };
   }
 
   function unmountMemberView() {
-    unmountAdminStreamForm();
+    unmountAdminHub();
     if (!memberRefs) return;
 
     withAppMutation(() => {
@@ -163,15 +258,19 @@
 
     const fragment = memberTpl.content.cloneNode(true);
     const view = fragment.getElementById('member-view');
+    const grid = fragment.getElementById('member-grid');
     const memberRoleEl = fragment.getElementById('member-role');
     const memberEmailEl = fragment.getElementById('member-email');
     const scorerLinkEl = fragment.getElementById('scorer-link');
     const signOutBtn = fragment.getElementById('sign-out-btn');
 
     const streamCard = fragment.getElementById('stream-card');
+    const streamBadgeEl = fragment.getElementById('stream-badge');
     const noStreamStateEl = fragment.getElementById('no-stream-state');
     const streamPlayerWrapEl = fragment.getElementById('stream-player-wrap');
     const streamIframeEl = fragment.getElementById('stream-iframe');
+    const externalStreamBarEl = fragment.getElementById('external-stream-bar');
+    const externalStreamLinkEl = fragment.getElementById('external-stream-link');
 
     const realtimeStatusEl = fragment.getElementById('realtime-status');
     const matchErrorEl = fragment.getElementById('match-error');
@@ -201,11 +300,15 @@
 
     memberRefs = {
       view,
+      grid,
       scorerLinkEl: canScore ? scorerLinkEl : null,
       streamCard,
+      streamBadgeEl,
       noStreamStateEl,
       streamPlayerWrapEl,
       streamIframeEl,
+      externalStreamBarEl,
+      externalStreamLinkEl,
       realtimeStatusEl,
       matchErrorEl,
       noMatchStateEl,
@@ -216,6 +319,10 @@
       matchOversEl,
       matchTargetLineEl,
     };
+
+    if (roleText === 'admin') {
+      mountAdminHub();
+    }
   }
 
   function setRealtimeStatus(state, label) {
@@ -239,28 +346,28 @@
     });
   }
 
-  function showStreamAdminError(message) {
-    if (!adminStreamRefs) return;
+  function showAdminHubError(message) {
+    if (!adminHubRefs) return;
     withAppMutation(() => {
       if (!message) {
-        adminStreamRefs.streamAdminErrorEl.textContent = '';
-        adminStreamRefs.streamAdminErrorEl.hidden = true;
+        adminHubRefs.errorEl.textContent = '';
+        adminHubRefs.errorEl.hidden = true;
       } else {
-        adminStreamRefs.streamAdminErrorEl.textContent = message;
-        adminStreamRefs.streamAdminErrorEl.hidden = false;
+        adminHubRefs.errorEl.textContent = message;
+        adminHubRefs.errorEl.hidden = false;
       }
     });
   }
 
-  function setStreamAdminStatus(message) {
-    if (!adminStreamRefs) return;
+  function setAdminHubStatus(message) {
+    if (!adminHubRefs) return;
     withAppMutation(() => {
       if (!message) {
-        adminStreamRefs.streamAdminStatusEl.textContent = '';
-        adminStreamRefs.streamAdminStatusEl.hidden = true;
+        adminHubRefs.statusEl.textContent = '';
+        adminHubRefs.statusEl.hidden = true;
       } else {
-        adminStreamRefs.streamAdminStatusEl.textContent = message;
-        adminStreamRefs.streamAdminStatusEl.hidden = false;
+        adminHubRefs.statusEl.textContent = message;
+        adminHubRefs.statusEl.hidden = false;
       }
     });
   }
@@ -269,51 +376,107 @@
     if (!memberRefs) return;
     withAppMutation(() => {
       memberRefs.streamPlayerWrapEl.hidden = true;
+      memberRefs.externalStreamBarEl.hidden = true;
+      memberRefs.externalStreamLinkEl.removeAttribute('href');
       memberRefs.streamIframeEl.removeAttribute('src');
-      delete memberRefs.streamIframeEl.dataset.videoId;
+      memberRefs.streamIframeEl.removeAttribute('sandbox');
+      delete memberRefs.streamIframeEl.dataset.streamKey;
+    });
+  }
+
+  function syncAdminHubInputs(match) {
+    if (currentRole !== 'admin' || !adminHubRefs) return;
+
+    const active = document.activeElement;
+    const hasMatch = Boolean(match);
+    const hasStream = Boolean(classifyStoredStream(match?.stream_video_id));
+
+    withAppMutation(() => {
+      if (active !== adminHubRefs.matchTitleInput) {
+        adminHubRefs.matchTitleInput.value = hasMatch ? match.title || '' : '';
+      }
+      if (active !== adminHubRefs.streamUrlInput) {
+        adminHubRefs.streamUrlInput.value = hasMatch ? match.stream_video_id || '' : '';
+      }
+      if (active !== adminHubRefs.battingTeamInput) {
+        adminHubRefs.battingTeamInput.value = hasMatch ? match.batting_team || '' : '';
+      }
+      if (active !== adminHubRefs.targetInput) {
+        adminHubRefs.targetInput.value =
+          hasMatch && match.target !== null && match.target !== undefined
+            ? String(match.target)
+            : '';
+      }
+      if (active !== adminHubRefs.runsInput) {
+        adminHubRefs.runsInput.value = hasMatch ? String(Math.max(0, Number(match.runs) || 0)) : '0';
+      }
+      if (active !== adminHubRefs.wicketsInput) {
+        adminHubRefs.wicketsInput.value = hasMatch
+          ? String(Math.max(0, Number(match.wickets) || 0))
+          : '0';
+      }
+      if (active !== adminHubRefs.legalBallsInput) {
+        adminHubRefs.legalBallsInput.value = hasMatch
+          ? String(Math.max(0, Number(match.legal_balls) || 0))
+          : '0';
+        adminHubRefs.updateOversPreview();
+      }
+
+      adminHubRefs.saveBtn.textContent = hasMatch ? 'Save Match' : 'Create & Publish Match';
+      adminHubRefs.saveBtn.disabled = isSavingAdmin;
+      adminHubRefs.newMatchBtn.hidden = !hasMatch;
+      adminHubRefs.newMatchBtn.disabled = isSavingAdmin;
+      adminHubRefs.clearStreamBtn.disabled = isSavingAdmin || !hasMatch || !hasStream;
     });
   }
 
   function renderStream(match) {
     if (!memberRefs) return;
 
-    const rawId = match && match.stream_video_id ? String(match.stream_video_id).trim() : '';
-    const validId = YOUTUBE_ID_RE.test(rawId) ? rawId : '';
+    const streamInfo = classifyStoredStream(match?.stream_video_id);
 
     withAppMutation(() => {
-      if (validId) {
+      if (streamInfo) {
         memberRefs.noStreamStateEl.hidden = true;
         memberRefs.streamPlayerWrapEl.hidden = false;
-        if (memberRefs.streamIframeEl.dataset.videoId !== validId) {
-          memberRefs.streamIframeEl.dataset.videoId = validId;
-          memberRefs.streamIframeEl.src = `https://www.youtube-nocookie.com/embed/${validId}?rel=0`;
+
+        if (streamInfo.kind === 'youtube') {
+          memberRefs.streamBadgeEl.textContent = 'Unlisted';
+          memberRefs.externalStreamBarEl.hidden = true;
+          memberRefs.externalStreamLinkEl.removeAttribute('href');
+          if (memberRefs.streamIframeEl.dataset.streamKey !== streamInfo.key) {
+            memberRefs.streamIframeEl.removeAttribute('sandbox');
+            memberRefs.streamIframeEl.dataset.streamKey = streamInfo.key;
+            memberRefs.streamIframeEl.src = streamInfo.embedUrl;
+          }
+        } else {
+          memberRefs.streamBadgeEl.textContent = 'Live Link';
+          memberRefs.externalStreamBarEl.hidden = false;
+          memberRefs.externalStreamLinkEl.href = streamInfo.embedUrl;
+          if (memberRefs.streamIframeEl.dataset.streamKey !== streamInfo.key) {
+            memberRefs.streamIframeEl.setAttribute(
+              'sandbox',
+              'allow-scripts allow-same-origin allow-presentation'
+            );
+            memberRefs.streamIframeEl.dataset.streamKey = streamInfo.key;
+            memberRefs.streamIframeEl.src = streamInfo.embedUrl;
+          }
         }
       } else {
+        memberRefs.streamBadgeEl.textContent = 'Unlisted';
         memberRefs.streamPlayerWrapEl.hidden = true;
+        memberRefs.externalStreamBarEl.hidden = true;
+        memberRefs.externalStreamLinkEl.removeAttribute('href');
         memberRefs.streamIframeEl.removeAttribute('src');
-        delete memberRefs.streamIframeEl.dataset.videoId;
+        memberRefs.streamIframeEl.removeAttribute('sandbox');
+        delete memberRefs.streamIframeEl.dataset.streamKey;
         memberRefs.noStreamStateEl.textContent =
           !match && currentRole === 'admin'
-            ? 'No match created yet — create a match in Scorer first to link a live stream.'
+            ? 'No match created yet — fill out Admin Stream & Scoreboard below to go live.'
             : 'No live stream linked for the current match.';
         memberRefs.noStreamStateEl.hidden = false;
       }
     });
-
-    if (currentRole === 'admin' && match) {
-      mountAdminStreamForm();
-      if (adminStreamRefs) {
-        withAppMutation(() => {
-          if (document.activeElement !== adminStreamRefs.streamIdInput) {
-            adminStreamRefs.streamIdInput.value = validId;
-          }
-          adminStreamRefs.clearStreamBtn.disabled = isSavingStream || !validId;
-          adminStreamRefs.saveStreamBtn.disabled = isSavingStream;
-        });
-      }
-    } else {
-      unmountAdminStreamForm();
-    }
   }
 
   function renderMatch(match) {
@@ -321,6 +484,7 @@
     latestMatch = match || null;
     showMatchError('');
     renderStream(latestMatch);
+    syncAdminHubInputs(latestMatch);
 
     withAppMutation(() => {
       if (!latestMatch) {
@@ -367,6 +531,177 @@
       memberRefs.matchTargetLineEl.textContent = '1st Innings';
       memberRefs.matchTargetLineEl.hidden = false;
     });
+  }
+
+  function parseNonNegativeInt(raw, label) {
+    const trimmed = String(raw || '').trim();
+    if (!trimmed) return { ok: true, value: 0 };
+    if (!/^\d+$/.test(trimmed)) {
+      return { ok: false, error: `${label} must be a whole number (0 or more).` };
+    }
+    const parsed = Number.parseInt(trimmed, 10);
+    if (!Number.isSafeInteger(parsed) || parsed < 0) {
+      return { ok: false, error: `${label} must be 0 or more.` };
+    }
+    return { ok: true, value: parsed };
+  }
+
+  function parseOptionalTarget(raw) {
+    const trimmed = String(raw || '').trim();
+    if (!trimmed) return { ok: true, value: null };
+    if (!/^\d+$/.test(trimmed)) {
+      return { ok: false, error: 'Target must be a positive whole number or blank.' };
+    }
+    const parsed = Number.parseInt(trimmed, 10);
+    if (!Number.isSafeInteger(parsed) || parsed < 1) {
+      return { ok: false, error: 'Target must be at least 1.' };
+    }
+    return { ok: true, value: parsed };
+  }
+
+  async function saveAdminMatch({ createNew = false } = {}) {
+    if (currentRole !== 'admin') {
+      triggerLocalLockdown();
+      return;
+    }
+    if (!adminHubRefs || isSavingAdmin || isLockedDown) return;
+
+    const battingTeam = adminHubRefs.battingTeamInput.value.trim();
+    if (!battingTeam) {
+      showAdminHubError('Enter a batting team.');
+      adminHubRefs.battingTeamInput.focus();
+      return;
+    }
+
+    const rawTitle = adminHubRefs.matchTitleInput.value.trim();
+    const title = rawTitle || `${battingTeam} Match`;
+
+    const parsedStream = parseStreamInput(adminHubRefs.streamUrlInput.value);
+    if (!parsedStream.ok) {
+      showAdminHubError(parsedStream.error);
+      adminHubRefs.streamUrlInput.focus();
+      return;
+    }
+
+    const parsedRuns = parseNonNegativeInt(adminHubRefs.runsInput.value, 'Runs');
+    if (!parsedRuns.ok) {
+      showAdminHubError(parsedRuns.error);
+      adminHubRefs.runsInput.focus();
+      return;
+    }
+
+    const parsedWickets = parseNonNegativeInt(adminHubRefs.wicketsInput.value, 'Wickets');
+    if (!parsedWickets.ok) {
+      showAdminHubError(parsedWickets.error);
+      adminHubRefs.wicketsInput.focus();
+      return;
+    }
+
+    const parsedBalls = parseNonNegativeInt(
+      adminHubRefs.legalBallsInput.value,
+      'Legal balls'
+    );
+    if (!parsedBalls.ok) {
+      showAdminHubError(parsedBalls.error);
+      adminHubRefs.legalBallsInput.focus();
+      return;
+    }
+
+    const parsedTarget = parseOptionalTarget(adminHubRefs.targetInput.value);
+    if (!parsedTarget.ok) {
+      showAdminHubError(parsedTarget.error);
+      adminHubRefs.targetInput.focus();
+      return;
+    }
+
+    const payload = {
+      title,
+      stream_video_id: parsedStream.value,
+      batting_team: battingTeam,
+      runs: parsedRuns.value,
+      wickets: parsedWickets.value,
+      legal_balls: parsedBalls.value,
+      target: parsedTarget.value,
+    };
+
+    showAdminHubError('');
+    setAdminHubStatus('Saving…');
+    isSavingAdmin = true;
+    syncAdminHubInputs(latestMatch);
+
+    try {
+      let query;
+      const shouldInsert = createNew || !latestMatch;
+      if (shouldInsert) {
+        query = supabaseClient
+          .from('matches')
+          .insert(payload)
+          .select(MATCH_COLUMNS)
+          .single();
+      } else {
+        query = supabaseClient
+          .from('matches')
+          .update(payload)
+          .eq('id', latestMatch.id)
+          .select(MATCH_COLUMNS)
+          .single();
+      }
+
+      const { data, error } = await query;
+      if (error) {
+        showAdminHubError(error.message || 'Unable to save match details.');
+        setAdminHubStatus('');
+        return;
+      }
+
+      renderMatch(data);
+      setAdminHubStatus(
+        shouldInsert ? `Match #${data.id} created and live.` : 'Live hub updated.'
+      );
+    } catch (err) {
+      showAdminHubError((err && err.message) || 'Unable to save match details.');
+      setAdminHubStatus('');
+    } finally {
+      isSavingAdmin = false;
+      syncAdminHubInputs(latestMatch);
+    }
+  }
+
+  async function clearAdminStream() {
+    if (currentRole !== 'admin') {
+      triggerLocalLockdown();
+      return;
+    }
+    if (!latestMatch || !adminHubRefs || isSavingAdmin || isLockedDown) return;
+
+    showAdminHubError('');
+    setAdminHubStatus('Clearing stream…');
+    isSavingAdmin = true;
+    syncAdminHubInputs(latestMatch);
+
+    try {
+      const { data, error } = await supabaseClient
+        .from('matches')
+        .update({ stream_video_id: null })
+        .eq('id', latestMatch.id)
+        .select(MATCH_COLUMNS)
+        .single();
+
+      if (error) {
+        showAdminHubError(error.message || 'Unable to clear stream.');
+        setAdminHubStatus('');
+        return;
+      }
+
+      renderMatch(data);
+      setAdminHubStatus('Stream cleared.');
+    } catch (err) {
+      showAdminHubError((err && err.message) || 'Unable to clear stream.');
+      setAdminHubStatus('');
+    } finally {
+      isSavingAdmin = false;
+      syncAdminHubInputs(latestMatch);
+    }
   }
 
   function teardownRealtime() {
@@ -539,7 +874,7 @@
             }
           }
 
-          if (adminStreamRefs && m.target === adminStreamRefs.form) {
+          if (adminHubRefs && m.target === adminHubRefs.card) {
             if (currentRole !== 'admin' || m.target.hidden || m.target.hasAttribute('style')) {
               triggerLocalLockdown();
               return;
@@ -560,7 +895,7 @@
               nonMemberView,
               errorView,
               memberTpl,
-              adminStreamTpl,
+              adminHubTpl,
             ]);
             if (memberRefs && currentView === 'member') {
               allowedNodes.add(memberRefs.view);
@@ -584,9 +919,13 @@
             }
           }
 
-          if (m.target === memberRefs?.streamCard) {
+          if (m.target === memberRefs?.grid) {
             for (const node of m.addedNodes) {
-              if (node.nodeType === 1 && node.id === 'admin-stream-form' && currentRole !== 'admin') {
+              if (
+                node.nodeType === 1 &&
+                (node.id === 'admin-hub-card' || node.id === 'admin-hub-form') &&
+                currentRole !== 'admin'
+              ) {
                 triggerLocalLockdown();
                 return;
               }
@@ -615,7 +954,7 @@
     try {
       const { data, error } = await supabaseClient
         .from('matches')
-        .select('id, title, stream_video_id, batting_team, runs, wickets, legal_balls, target')
+        .select(MATCH_COLUMNS)
         .order('id', { ascending: false })
         .limit(1)
         .maybeSingle();
@@ -676,71 +1015,6 @@
           setRealtimeStatus('connecting', 'Offline');
         }
       });
-  }
-
-  async function saveStreamVideoId(videoId) {
-    if (currentRole !== 'admin') {
-      triggerLocalLockdown();
-      return;
-    }
-    if (!latestMatch || isSavingStream || !adminStreamRefs || isLockedDown) return;
-
-    showStreamAdminError('');
-    setStreamAdminStatus('Saving…');
-    isSavingStream = true;
-    adminStreamRefs.saveStreamBtn.disabled = true;
-    adminStreamRefs.clearStreamBtn.disabled = true;
-
-    try {
-      const { data, error } = await supabaseClient
-        .from('matches')
-        .update({ stream_video_id: videoId })
-        .eq('id', latestMatch.id)
-        .select('id, title, stream_video_id, batting_team, runs, wickets, legal_balls, target')
-        .single();
-
-      if (error) {
-        showStreamAdminError(error.message || 'Unable to update stream video.');
-        setStreamAdminStatus('');
-        return;
-      }
-
-      renderMatch(data);
-      setStreamAdminStatus(videoId ? 'Stream updated.' : 'Stream cleared.');
-    } catch (err) {
-      showStreamAdminError((err && err.message) || 'Unable to update stream video.');
-      setStreamAdminStatus('');
-    } finally {
-      isSavingStream = false;
-      renderStream(latestMatch);
-    }
-  }
-
-  async function handleSaveStream(event) {
-    event.preventDefault();
-    if (currentRole !== 'admin') {
-      triggerLocalLockdown();
-      return;
-    }
-    if (!latestMatch || isSavingStream || !adminStreamRefs || isLockedDown) return;
-
-    const raw = adminStreamRefs.streamIdInput.value.trim();
-    if (!raw) {
-      showStreamAdminError('Paste a valid YouTube link or 11-character video ID.');
-      adminStreamRefs.streamIdInput.focus();
-      return;
-    }
-
-    const videoId = extractYouTubeVideoId(raw);
-    if (!videoId) {
-      showStreamAdminError(
-        'Invalid YouTube URL or video ID. Use a youtube.com, youtu.be, or 11-character ID.'
-      );
-      adminStreamRefs.streamIdInput.focus();
-      return;
-    }
-
-    await saveStreamVideoId(videoId);
   }
 
   async function evaluateSession(session, { silent = false, force = false } = {}) {
@@ -815,6 +1089,7 @@
         await fetchLatestMatch();
       } else {
         renderStream(latestMatch);
+        syncAdminHubInputs(latestMatch);
       }
     } catch (err) {
       if (checkId !== activeCheckId || isLockedDown) return;

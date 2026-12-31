@@ -724,6 +724,26 @@ h2 {
   gap: 12px;
 }
 
+.form-grid-3 {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 12px;
+}
+
+.muted-inline {
+  font-weight: 500;
+  color: var(--muted);
+}
+
+.external-stream-bar {
+  margin-top: 12px;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+
 .field {
   display: flex;
   flex-direction: column;
@@ -893,6 +913,10 @@ h2 {
 
   .form-grid {
     grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .form-grid-3 {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
   }
 
   .clips-list {
