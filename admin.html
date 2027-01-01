@@ -1,0 +1,428 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+  <meta name="theme-color" content="#0a1538">
+  <link rel="icon" href="data:,">
+  <title>Admin Console · ISHRAE Premier League 2K26-27</title>
+  <link rel="stylesheet" href="./style.css">
+</head>
+<body data-page="admin">
+  <main id="app" class="app-shell">
+    <!-- Initial loading state while session & membership are checked -->
+    <section id="loading-view" class="center-screen auth-backdrop" aria-live="polite">
+      <div class="spinner" aria-hidden="true"></div>
+      <p id="loading-text" class="status-text">Checking access…</p>
+    </section>
+
+    <!-- Unauthenticated Google sign-in view (kept private) -->
+    <section id="auth-view" class="center-screen auth-backdrop" hidden>
+      <div class="card auth-card">
+        <div class="brand-mark" aria-hidden="true">
+          <svg viewBox="0 0 32 32" width="28" height="28" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M10 26V8m6 18V8m6 18V8M8 8h16" />
+            <circle cx="24" cy="23" r="3" fill="currentColor" stroke="none" />
+          </svg>
+        </div>
+        <h1>Admin Console</h1>
+        <p class="subtitle">Sign in with an authorized admin Google account.</p>
+
+        <p id="auth-error" class="error-banner" role="alert" hidden></p>
+
+        <button id="sign-in-btn" type="button" class="btn btn-google btn-pill">
+          <span class="google-badge" aria-hidden="true">
+            <svg viewBox="0 0 24 24" width="16" height="16">
+              <path fill="#4285F4" d="M23.745 12.27c0-.7-.06-1.4-.19-2.07H12v4.51h6.6c-.29 1.52-1.14 2.82-2.4 3.68v3.05h3.88c2.27-2.09 3.665-5.17 3.665-9.17Z" />
+              <path fill="#34A853" d="M12 24c3.24 0 5.95-1.08 7.93-2.91l-3.88-3.05c-1.08.72-2.45 1.16-4.05 1.16-3.12 0-5.77-2.11-6.72-4.96H1.29v3.14C3.26 21.3 7.31 24 12 24Z" />
+              <path fill="#FBBC05" d="M5.28 14.24c-.24-.72-.38-1.49-.38-2.24s.14-1.52.38-2.24V6.62H1.29C.47 8.24 0 10.06 0 12s.47 3.76 1.29 5.38l3.99-3.14Z" />
+              <path fill="#EA4335" d="M12 4.75c1.77 0 3.35.61 4.6 1.8l3.42-3.42C17.95 1.19 15.24 0 12 0 7.31 0 3.26 2.7 1.29 6.62l3.99 3.14c.95-2.85 3.6-4.96 6.72-4.96Z" />
+            </svg>
+          </span>
+          <span>Sign in with Google</span>
+        </button>
+
+        <p class="auth-footer">
+          <a href="./privacy.html" class="btn-link">Privacy Policy</a>
+        </p>
+      </div>
+    </section>
+
+    <!-- Non-member gate (when my_role returns null) -->
+    <section id="non-member-view" class="center-screen" hidden>
+      <div class="non-member-box">
+        <p class="non-member-text">Not a member</p>
+        <button id="non-member-sign-out-btn" type="button" class="btn-link">Sign out</button>
+      </div>
+    </section>
+
+    <!-- Member but not admin -->
+    <section id="unauthorized-view" class="center-screen auth-backdrop" hidden>
+      <div class="card auth-card">
+        <h1>Admin access required</h1>
+        <p class="subtitle">Only admin accounts can use this page.</p>
+        <div class="action-row">
+          <a href="./index.html" class="btn btn-primary">Live Hub</a>
+          <button id="unauth-sign-out-btn" type="button" class="btn btn-secondary">Sign out</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- Fail-closed error view if RPC fails unexpectedly -->
+    <section id="error-view" class="center-screen auth-backdrop" hidden>
+      <div class="card auth-card">
+        <p id="rpc-error-message" class="error-banner" role="alert"></p>
+        <div class="action-row">
+          <button id="retry-role-btn" type="button" class="btn btn-primary">Try again</button>
+          <button id="error-sign-out-btn" type="button" class="btn btn-secondary">Sign out</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- Authorized admin shell (mounted only after my_role === 'admin') -->
+    <template id="member-tpl">
+      <section id="member-view" class="member-layout">
+        <header class="topbar">
+          <div class="topbar-inner">
+            <div class="topbar-brand-row">
+              <div class="topbar-title-group">
+                <a href="./index.html" class="brand-wordmark">
+                  <span class="brand-crest" aria-hidden="true">
+                    <svg viewBox="0 0 32 32" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round">
+                      <path d="M10 26V8m6 18V8m6 18V8M8 8h16" />
+                    </svg>
+                  </span>
+                  <span class="brand-stack">
+                    <span class="brand-line-top">ISHRAE</span>
+                    <span class="brand-line-bottom">Admin Console</span>
+                  </span>
+                </a>
+                <span id="member-role" class="role-badge"></span>
+              </div>
+
+              <button
+                id="nav-menu-toggle"
+                type="button"
+                class="btn btn-nav btn-compact btn-pill menu-toggle-btn"
+                aria-expanded="false"
+                aria-controls="nav-menu"
+              >
+                <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true">
+                  <path d="M4 7h16M4 12h16M4 17h16" />
+                </svg>
+                <span>Menu</span>
+              </button>
+            </div>
+
+            <nav id="nav-menu" class="main-nav" aria-label="Main Menu">
+              <a href="./index.html" class="nav-link">Live Hub</a>
+              <a href="./schedule.html" class="nav-link">Schedule</a>
+              <a href="./highlights.html" class="nav-link">Highlights</a>
+              <a id="scorer-link" href="./scorer.html" class="nav-link" hidden>Scorer</a>
+              <a id="admin-link" href="./admin.html" class="nav-link nav-link--active">Admin</a>
+              <a href="./privacy.html" class="nav-link">Privacy</a>
+
+              <div class="topbar-actions">
+                <span id="member-email" class="user-email"></span>
+                <button id="sign-out-btn" type="button" class="btn btn-nav btn-compact btn-pill">Sign out</button>
+              </div>
+            </nav>
+          </div>
+        </header>
+
+        <div class="hero-banner">
+          <div class="hero-inner">
+            <span class="hero-kicker">Administration · Live Broadcast &amp; Site Content</span>
+            <h1 class="hero-title">Admin <span class="hero-accent">Control Panel</span></h1>
+            <p class="hero-subtitle">Manage live match streams, scores, organizing committee names, venue maps, and group links in real time.</p>
+
+            <div class="hero-actions">
+              <a href="#admin-hub-card" class="btn btn-accent btn-compact btn-pill">Stream &amp; Match</a>
+              <a href="#admin-site-card" class="btn btn-hero-glass btn-compact btn-pill">Names, Map &amp; Links</a>
+              <a href="./index.html" class="btn btn-hero-glass btn-compact btn-pill">View Live Hub →</a>
+            </div>
+          </div>
+        </div>
+
+        <div id="member-grid" class="container member-grid"></div>
+
+        <footer class="site-footer">
+          <div class="footer-inner">
+            <div>
+              <div class="brand-wordmark">
+                <span class="brand-crest" aria-hidden="true">
+                  <svg viewBox="0 0 32 32" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round">
+                    <path d="M10 26V8m6 18V8m6 18V8M8 8h16" />
+                  </svg>
+                </span>
+                <span class="brand-stack">
+                  <span class="brand-line-top">ISHRAE</span>
+                  <span class="brand-line-bottom">Premier League</span>
+                </span>
+              </div>
+              <p id="footer-note" class="footer-copy">Chillers &amp; Sixers Edition 2K26-27 · ISHRAE AIKTC × ISHRAE Mumbai Chapter.</p>
+            </div>
+
+            <div>
+              <p class="footer-heading">Quick Links</p>
+              <div class="footer-links">
+                <a href="./index.html">Live Hub</a>
+                <a href="./schedule.html">Schedule &amp; Info</a>
+                <a href="./scorer.html">Scorer</a>
+                <a href="./highlights.html">Highlights</a>
+                <a href="./privacy.html">Privacy Policy</a>
+              </div>
+            </div>
+
+            <div>
+              <p class="footer-heading">Venue &amp; Schedule</p>
+              <p id="footer-venue-line" class="footer-copy">Tue, 26 Jan 2027 · 8:30 AM – 7:00 PM<br>Vasantdada Patil College of Engineering</p>
+            </div>
+          </div>
+        </footer>
+      </section>
+    </template>
+
+    <!-- Admin-only Stream & Scoreboard controls (mounted only when my_role() === 'admin') -->
+    <template id="admin-hub-tpl">
+      <article id="admin-hub-card" class="card card-full">
+        <div class="card-header">
+          <h2>Admin Stream &amp; Scoreboard</h2>
+          <span class="pill">Admin</span>
+        </div>
+
+        <form id="admin-hub-form" class="setup-form" novalidate>
+          <p id="admin-hub-error" class="error-banner" role="alert" hidden></p>
+          <p id="admin-hub-status" class="scorer-status" hidden></p>
+
+          <label class="field">
+            <span class="field-label">Fixture slot (optional preset · 33-match schedule)</span>
+            <select id="admin-slot-preset" class="input"></select>
+          </label>
+
+          <div class="form-grid">
+            <label class="field">
+              <span class="field-label">Match title</span>
+              <input
+                id="admin-match-title"
+                class="input"
+                type="text"
+                maxlength="100"
+                autocomplete="off"
+                placeholder="e.g. ISHRAE IPL Match 1"
+              >
+            </label>
+
+            <label class="field">
+              <span class="field-label">Stream link (YouTube or https:// website)</span>
+              <input
+                id="admin-stream-url"
+                class="input"
+                type="text"
+                maxlength="500"
+                autocomplete="off"
+                placeholder="YouTube link/ID or https:// stream URL"
+              >
+            </label>
+          </div>
+
+          <div class="form-grid">
+            <label class="field">
+              <span class="field-label">Batting team</span>
+              <input
+                id="admin-batting-team"
+                class="input"
+                type="text"
+                maxlength="80"
+                autocomplete="off"
+                placeholder="e.g. Team A"
+              >
+            </label>
+
+            <label class="field">
+              <span class="field-label">Target (blank in 1st innings)</span>
+              <input
+                id="admin-target"
+                class="input"
+                type="number"
+                inputmode="numeric"
+                min="1"
+                step="1"
+                placeholder="Blank for 1st innings"
+              >
+            </label>
+          </div>
+
+          <div class="form-grid-3">
+            <label class="field">
+              <span class="field-label">Runs</span>
+              <input
+                id="admin-runs"
+                class="input"
+                type="number"
+                inputmode="numeric"
+                min="0"
+                step="1"
+                value="0"
+              >
+            </label>
+
+            <label class="field">
+              <span class="field-label">Wickets</span>
+              <input
+                id="admin-wickets"
+                class="input"
+                type="number"
+                inputmode="numeric"
+                min="0"
+                step="1"
+                value="0"
+              >
+            </label>
+
+            <label class="field">
+              <span class="field-label">
+                Legal balls <span id="admin-overs-preview" class="muted-inline">(0.0 ov)</span>
+              </span>
+              <input
+                id="admin-legal-balls"
+                class="input"
+                type="number"
+                inputmode="numeric"
+                min="0"
+                step="1"
+                value="0"
+              >
+            </label>
+          </div>
+
+          <div class="action-row">
+            <button id="admin-save-btn" type="submit" class="btn btn-primary">Save to Live Hub</button>
+            <button id="admin-new-match-btn" type="button" class="btn btn-secondary">Create New Match</button>
+            <button id="admin-clear-stream-btn" type="button" class="btn btn-secondary">Clear Stream</button>
+            <button id="admin-delete-match-btn" type="button" class="btn btn-danger-outline">Delete Match</button>
+          </div>
+        </form>
+      </article>
+    </template>
+
+    <!-- Admin-only Site, Names, Venue Map & Links Manager (mounted only when my_role() === 'admin') -->
+    <template id="admin-site-tpl">
+      <article id="admin-site-card" class="card card-full">
+        <div class="card-header">
+          <h2>Admin Site, Names, Location &amp; Links</h2>
+          <span class="pill">Admin</span>
+        </div>
+
+        <form id="admin-site-form" class="setup-form" novalidate>
+          <p id="admin-site-error" class="error-banner" role="alert" hidden></p>
+          <p id="admin-site-status" class="scorer-status" hidden></p>
+
+          <div class="admin-section-block">
+            <h3 class="admin-subheading">Event Details &amp; Registration Link</h3>
+            <div class="form-grid">
+              <label class="field">
+                <span class="field-label">Event title</span>
+                <input id="site-event-title" class="input" type="text" maxlength="120" autocomplete="off">
+              </label>
+              <label class="field">
+                <span class="field-label">Organizer banner / kicker</span>
+                <input id="site-event-kicker" class="input" type="text" maxlength="160" autocomplete="off">
+              </label>
+            </div>
+
+            <label class="field">
+              <span class="field-label">Hero subtitle</span>
+              <input id="site-event-subtitle" class="input" type="text" maxlength="220" autocomplete="off">
+            </label>
+
+            <div class="form-grid">
+              <label class="field">
+                <span class="field-label">Event date</span>
+                <input id="site-event-date" class="input" type="text" maxlength="80" autocomplete="off">
+              </label>
+              <label class="field">
+                <span class="field-label">Match schedule time</span>
+                <input id="site-event-time" class="input" type="text" maxlength="80" autocomplete="off">
+              </label>
+            </div>
+
+            <div class="form-grid">
+              <label class="field">
+                <span class="field-label">Prize pool</span>
+                <input id="site-prize-pool" class="input" type="text" maxlength="60" autocomplete="off">
+              </label>
+              <label class="field">
+                <span class="field-label">Entry fees</span>
+                <input id="site-entry-fee" class="input" type="text" maxlength="60" autocomplete="off">
+              </label>
+            </div>
+
+            <div class="form-grid">
+              <label class="field">
+                <span class="field-label">Registration link (https://, optional)</span>
+                <input id="site-registration-url" class="input" type="url" maxlength="400" autocomplete="off" placeholder="https://forms.gle/...">
+              </label>
+              <label class="field">
+                <span class="field-label">Footer tagline</span>
+                <input id="site-footer-note" class="input" type="text" maxlength="180" autocomplete="off">
+              </label>
+            </div>
+          </div>
+
+          <div class="admin-section-block">
+            <h3 class="admin-subheading">Venue Location &amp; Google Maps</h3>
+            <div class="form-grid">
+              <label class="field">
+                <span class="field-label">Venue name</span>
+                <input id="site-venue-name" class="input" type="text" maxlength="140" autocomplete="off">
+              </label>
+              <label class="field">
+                <span class="field-label">Area / City / Campus note</span>
+                <input id="site-venue-address" class="input" type="text" maxlength="160" autocomplete="off" placeholder="e.g. Sion, Mumbai">
+              </label>
+            </div>
+            <label class="field">
+              <span class="field-label">Open in Maps link (https://)</span>
+              <input id="site-map-url" class="input" type="url" maxlength="500" autocomplete="off" placeholder="https://maps.google.com/...">
+            </label>
+          </div>
+
+          <div class="admin-section-block">
+            <div class="admin-list-header">
+              <h3 class="admin-subheading">Organizers / Names &amp; Roles</h3>
+              <button id="add-organizer-btn" type="button" class="btn btn-secondary btn-compact">+ Add Person</button>
+            </div>
+            <div id="site-organizers-list" class="admin-dynamic-list"></div>
+          </div>
+
+          <div class="admin-section-block">
+            <div class="admin-list-header">
+              <h3 class="admin-subheading">Social / Group Links</h3>
+              <button id="add-social-btn" type="button" class="btn btn-secondary btn-compact">+ Add Link</button>
+            </div>
+            <div id="site-socials-list" class="admin-dynamic-list"></div>
+          </div>
+
+          <div class="admin-section-block">
+            <div class="admin-list-header">
+              <h3 class="admin-subheading">Contact Info (Emails / Phones / Desk)</h3>
+              <button id="add-contact-btn" type="button" class="btn btn-secondary btn-compact">+ Add Contact</button>
+            </div>
+            <div id="site-contacts-list" class="admin-dynamic-list"></div>
+          </div>
+
+          <div class="action-row">
+            <button id="site-save-btn" type="submit" class="btn btn-primary">Save Site Settings Live</button>
+          </div>
+        </form>
+      </article>
+    </template>
+  </main>
+
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.121.0"></script>
+  <script src="./config.js"></script>
+  <script src="./schedule.js"></script>
+  <script src="./app.js"></script>
+</body>
+</html>

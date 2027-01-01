@@ -292,6 +292,7 @@
     const scorerEmailEl = fragment.getElementById('scorer-email');
     const navMenuToggle = fragment.getElementById('nav-menu-toggle');
     const navMenu = fragment.getElementById('nav-menu');
+    const adminLinkEl = fragment.getElementById('admin-link');
     const signOutBtn = fragment.getElementById('sign-out-btn');
 
     const scorerMatchIdEl = fragment.getElementById('scorer-match-id');
@@ -338,6 +339,15 @@
 
     scorerRoleEl.textContent = roleText;
     scorerEmailEl.textContent = emailText;
+
+    const isAdmin = roleText === 'admin';
+    if (adminLinkEl) {
+      if (isAdmin) {
+        adminLinkEl.hidden = false;
+      } else {
+        adminLinkEl.remove();
+      }
+    }
 
     if (window.TOURNAMENT_SCHEDULE && newSlotPresetSelect) {
       window.TOURNAMENT_SCHEDULE.wireMatchSlotPreset(
@@ -394,6 +404,7 @@
     scorerRefs = {
       shell,
       view,
+      adminLinkEl: isAdmin ? adminLinkEl : null,
       scorerMatchIdEl,
       scorerErrorEl,
       scorerNoMatchEl,
@@ -558,6 +569,13 @@
             );
             const shouldBeHidden = currentView !== expectedKey;
             if (m.target.hidden !== shouldBeHidden || (shouldBeHidden && m.target.hasAttribute('style'))) {
+              triggerLocalLockdown();
+              return;
+            }
+          }
+
+          if (scorerRefs && scorerRefs.adminLinkEl && m.target === scorerRefs.adminLinkEl) {
+            if (currentRole !== 'admin') {
               triggerLocalLockdown();
               return;
             }

@@ -1,6 +1,7 @@
 (() => {
   'use strict';
 
+  const PAGE_MODE = (document.body && document.body.dataset.page) || 'home';
   const MATCH_COLUMNS =
     'id, title, stream_video_id, batting_team, runs, wickets, legal_balls, target';
   const SITE_SETTINGS_COLUMNS =
@@ -39,6 +40,7 @@
   const loadingView = document.getElementById('loading-view');
   const authView = document.getElementById('auth-view');
   const nonMemberView = document.getElementById('non-member-view');
+  const unauthorizedView = document.getElementById('unauthorized-view');
   const errorView = document.getElementById('error-view');
   const memberTpl = document.getElementById('member-tpl');
   const adminHubTpl = document.getElementById('admin-hub-tpl');
@@ -48,6 +50,7 @@
     loading: loadingView,
     auth: authView,
     nonMember: nonMemberView,
+    unauthorized: unauthorizedView,
     error: errorView,
   };
 
@@ -57,6 +60,7 @@
 
   const signInBtn = document.getElementById('sign-in-btn');
   const nonMemberSignOutBtn = document.getElementById('non-member-sign-out-btn');
+  const unauthSignOutBtn = document.getElementById('unauth-sign-out-btn');
   const errorSignOutBtn = document.getElementById('error-sign-out-btn');
   const retryRoleBtn = document.getElementById('retry-role-btn');
 
@@ -553,6 +557,7 @@
     const navMenuToggle = fragment.getElementById('nav-menu-toggle');
     const navMenu = fragment.getElementById('nav-menu');
     const scorerLinkEl = fragment.getElementById('scorer-link');
+    const adminLinkEl = fragment.getElementById('admin-link');
     const signOutBtn = fragment.getElementById('sign-out-btn');
 
     const streamCard = fragment.getElementById('stream-card');
@@ -609,10 +614,21 @@
     memberEmailEl.textContent = emailText;
 
     const canScore = roleText === 'scorer' || roleText === 'admin';
-    if (canScore) {
-      scorerLinkEl.hidden = false;
-    } else {
-      scorerLinkEl.remove();
+    if (scorerLinkEl) {
+      if (canScore) {
+        scorerLinkEl.hidden = false;
+      } else {
+        scorerLinkEl.remove();
+      }
+    }
+
+    const isAdmin = roleText === 'admin';
+    if (adminLinkEl) {
+      if (isAdmin) {
+        adminLinkEl.hidden = false;
+      } else {
+        adminLinkEl.remove();
+      }
     }
 
     if (navMenuToggle && navMenu) {
@@ -679,7 +695,8 @@
     memberRefs = {
       view,
       grid,
-      scorerLinkEl: canScore ? scorerLinkEl : null,
+      scorerLinkEl: canScore && scorerLinkEl ? scorerLinkEl : null,
+      adminLinkEl: isAdmin && adminLinkEl ? adminLinkEl : null,
       streamCard,
       streamBadgeEl,
       noStreamStateEl,
@@ -729,13 +746,13 @@
 
     renderSiteSettings(latestSiteSettings || DEFAULT_SITE_SETTINGS);
 
-    if (roleText === 'admin') {
+    if (PAGE_MODE === 'admin' && roleText === 'admin') {
       mountAdminHub();
     }
   }
 
   function setRealtimeStatus(state, label) {
-    if (!memberRefs) return;
+    if (!memberRefs || !memberRefs.realtimeStatusEl) return;
     withAppMutation(() => {
       memberRefs.realtimeStatusEl.textContent = label;
       memberRefs.realtimeStatusEl.className = `live-pill live-pill--${state}`;
@@ -743,7 +760,7 @@
   }
 
   function showMatchError(message) {
-    if (!memberRefs) return;
+    if (!memberRefs || !memberRefs.matchErrorEl) return;
     withAppMutation(() => {
       if (!message) {
         memberRefs.matchErrorEl.textContent = '';
@@ -884,138 +901,182 @@
       : [];
 
     withAppMutation(() => {
-      memberRefs.heroKickerEl.textContent = merged.event_kicker;
-      memberRefs.heroTitleEl.textContent = merged.event_title;
-      memberRefs.heroSubtitleEl.textContent = merged.event_subtitle;
-      memberRefs.heroDateChipEl.textContent = `Date: ${merged.event_date}`;
-      memberRefs.heroTimeChipEl.textContent = `Schedule: ${merged.event_time}`;
-      memberRefs.heroVenueChipEl.textContent = `Venue: ${venueFull}`;
-      memberRefs.heroPrizeChipEl.textContent = `Prize Pool: ${merged.prize_pool}`;
-
-      if (safeRegUrl) {
-        memberRefs.heroRegisterLinkEl.href = safeRegUrl;
-        memberRefs.heroRegisterLinkEl.hidden = false;
-        memberRefs.infoRegisterLinkEl.href = safeRegUrl;
-        memberRefs.infoRegisterWrapEl.classList.remove('is-stage-hidden');
-      } else {
-        memberRefs.heroRegisterLinkEl.removeAttribute('href');
-        memberRefs.heroRegisterLinkEl.hidden = true;
-        memberRefs.infoRegisterLinkEl.removeAttribute('href');
-        memberRefs.infoRegisterWrapEl.classList.add('is-stage-hidden');
+      if (memberRefs.heroKickerEl) {
+        memberRefs.heroKickerEl.textContent = merged.event_kicker;
+      }
+      if (memberRefs.heroTitleEl) {
+        memberRefs.heroTitleEl.textContent = merged.event_title;
+      }
+      if (memberRefs.heroSubtitleEl) {
+        memberRefs.heroSubtitleEl.textContent = merged.event_subtitle;
+      }
+      if (memberRefs.heroDateChipEl) {
+        memberRefs.heroDateChipEl.textContent = `Date: ${merged.event_date}`;
+      }
+      if (memberRefs.heroTimeChipEl) {
+        memberRefs.heroTimeChipEl.textContent = `Schedule: ${merged.event_time}`;
+      }
+      if (memberRefs.heroVenueChipEl) {
+        memberRefs.heroVenueChipEl.textContent = `Venue: ${venueFull}`;
+      }
+      if (memberRefs.heroPrizeChipEl) {
+        memberRefs.heroPrizeChipEl.textContent = `Prize Pool: ${merged.prize_pool}`;
       }
 
-      memberRefs.infoPrizePoolEl.textContent = merged.prize_pool;
-      memberRefs.infoEntryFeeEl.textContent = merged.entry_fee_text;
-      setLabelValueLine(memberRefs.infoDateTimeEl, [
-        ['Date:', merged.event_date],
-        ['Schedule:', `${merged.event_time} (Lunch 11:35 AM–12:35 PM)`],
-      ]);
-      setLabelValueLine(memberRefs.infoVenueLineEl, [
-        ['Venue:', `${venueFull} (2 Turfs · 33 Matches)`],
-      ]);
-      setLabelValueLine(memberRefs.infoOrganizersLineEl, [['Event:', merged.event_kicker]]);
+      if (memberRefs.heroRegisterLinkEl) {
+        if (safeRegUrl) {
+          memberRefs.heroRegisterLinkEl.href = safeRegUrl;
+          memberRefs.heroRegisterLinkEl.hidden = false;
+        } else {
+          memberRefs.heroRegisterLinkEl.removeAttribute('href');
+          memberRefs.heroRegisterLinkEl.hidden = true;
+        }
+      }
 
-      const showOrganizersBand = organizers.length > 0 || currentRole === 'admin';
-      memberRefs.organizersSectionEl.classList.toggle('is-stage-hidden', !showOrganizersBand);
-      memberRefs.organizersEmptyHintEl.classList.toggle(
-        'is-stage-hidden',
-        !(organizers.length === 0 && currentRole === 'admin')
-      );
+      if (memberRefs.infoRegisterLinkEl && memberRefs.infoRegisterWrapEl) {
+        if (safeRegUrl) {
+          memberRefs.infoRegisterLinkEl.href = safeRegUrl;
+          memberRefs.infoRegisterWrapEl.classList.remove('is-stage-hidden');
+        } else {
+          memberRefs.infoRegisterLinkEl.removeAttribute('href');
+          memberRefs.infoRegisterWrapEl.classList.add('is-stage-hidden');
+        }
+      }
 
-      memberRefs.organizersGridEl.replaceChildren();
-      organizers.forEach((person) => {
-        const card = document.createElement('article');
-        card.className = 'organizer-card';
+      if (memberRefs.infoPrizePoolEl) {
+        memberRefs.infoPrizePoolEl.textContent = merged.prize_pool;
+      }
+      if (memberRefs.infoEntryFeeEl) {
+        memberRefs.infoEntryFeeEl.textContent = merged.entry_fee_text;
+      }
+      if (memberRefs.infoDateTimeEl) {
+        setLabelValueLine(memberRefs.infoDateTimeEl, [
+          ['Date:', merged.event_date],
+          ['Schedule:', `${merged.event_time} (Lunch 11:35 AM–12:35 PM)`],
+        ]);
+      }
+      if (memberRefs.infoVenueLineEl) {
+        setLabelValueLine(memberRefs.infoVenueLineEl, [
+          ['Venue:', `${venueFull} (2 Turfs · 33 Matches)`],
+        ]);
+      }
+      if (memberRefs.infoOrganizersLineEl) {
+        setLabelValueLine(memberRefs.infoOrganizersLineEl, [['Event:', merged.event_kicker]]);
+      }
 
-        const avatar = document.createElement('div');
-        avatar.className = 'organizer-avatar';
-        avatar.setAttribute('aria-hidden', 'true');
-        const initials = initialsForName(person.name);
-        const photoCheck = normalizeSafeHttpsUrl(person.photo_url, 'Photo URL');
-        if (photoCheck.ok && photoCheck.value) {
-          const img = document.createElement('img');
-          img.className = 'organizer-photo';
-          img.alt = '';
-          img.loading = 'lazy';
-          img.src = photoCheck.value;
-          img.addEventListener('error', () => {
+      if (memberRefs.organizersSectionEl && memberRefs.organizersEmptyHintEl && memberRefs.organizersGridEl) {
+        const showOrganizersBand = organizers.length > 0 || currentRole === 'admin';
+        memberRefs.organizersSectionEl.classList.toggle('is-stage-hidden', !showOrganizersBand);
+        memberRefs.organizersEmptyHintEl.classList.toggle(
+          'is-stage-hidden',
+          !(organizers.length === 0 && currentRole === 'admin')
+        );
+
+        memberRefs.organizersGridEl.replaceChildren();
+        organizers.forEach((person) => {
+          const card = document.createElement('article');
+          card.className = 'organizer-card';
+
+          const avatar = document.createElement('div');
+          avatar.className = 'organizer-avatar';
+          avatar.setAttribute('aria-hidden', 'true');
+          const initials = initialsForName(person.name);
+          const photoCheck = normalizeSafeHttpsUrl(person.photo_url, 'Photo URL');
+          if (photoCheck.ok && photoCheck.value) {
+            const img = document.createElement('img');
+            img.className = 'organizer-photo';
+            img.alt = '';
+            img.loading = 'lazy';
+            img.src = photoCheck.value;
+            img.addEventListener('error', () => {
+              avatar.textContent = initials;
+            });
+            avatar.appendChild(img);
+          } else {
             avatar.textContent = initials;
-          });
-          avatar.appendChild(img);
-        } else {
-          avatar.textContent = initials;
-        }
-
-        const meta = document.createElement('div');
-        meta.className = 'organizer-meta';
-        const nameEl = document.createElement('p');
-        nameEl.className = 'organizer-name';
-        nameEl.textContent = String(person.name).trim();
-        meta.appendChild(nameEl);
-
-        if (person.role && String(person.role).trim()) {
-          const roleEl = document.createElement('p');
-          roleEl.className = 'organizer-role';
-          roleEl.textContent = String(person.role).trim();
-          meta.appendChild(roleEl);
-        }
-
-        card.append(avatar, meta);
-        memberRefs.organizersGridEl.appendChild(card);
-      });
-
-      memberRefs.footerNoteEl.textContent = merged.footer_note;
-
-      memberRefs.footerSocialListEl.replaceChildren();
-      socialLinks.forEach((item) => {
-        const linkCheck = normalizeSafeHttpsUrl(item.url, 'Social link');
-        if (!linkCheck.ok || !linkCheck.value) return;
-        const a = document.createElement('a');
-        a.href = linkCheck.value;
-        a.target = '_blank';
-        a.rel = 'noopener noreferrer';
-        a.textContent = String(item.label).trim();
-        memberRefs.footerSocialListEl.appendChild(a);
-      });
-      memberRefs.footerSocialColEl.classList.toggle(
-        'is-stage-hidden',
-        memberRefs.footerSocialListEl.children.length === 0
-      );
-
-      memberRefs.footerContactListEl.replaceChildren();
-      contacts.forEach((item) => {
-        const row = document.createElement('p');
-        row.className = 'footer-contact-row';
-        const labelText = String(item.label || '').trim();
-        const valueText = String(item.value || '').trim();
-        if (labelText) {
-          row.appendChild(document.createTextNode(`${labelText}: `));
-        }
-        const href = buildContactHref(valueText);
-        if (href) {
-          const a = document.createElement('a');
-          a.className = 'footer-contact-link';
-          a.href = href;
-          if (href.startsWith('https://')) {
-            a.target = '_blank';
-            a.rel = 'noopener noreferrer';
           }
-          a.textContent = valueText;
-          row.appendChild(a);
-        } else {
-          row.appendChild(document.createTextNode(valueText));
-        }
-        memberRefs.footerContactListEl.appendChild(row);
-      });
 
-      memberRefs.footerVenueLineEl.replaceChildren(
-        document.createTextNode(`${merged.event_date} · ${merged.event_time}`),
-        document.createElement('br'),
-        document.createTextNode(venueFull)
-      );
+          const meta = document.createElement('div');
+          meta.className = 'organizer-meta';
+          const nameEl = document.createElement('p');
+          nameEl.className = 'organizer-name';
+          nameEl.textContent = String(person.name).trim();
+          meta.appendChild(nameEl);
 
-      memberRefs.footerOpenMapsLinkEl.href = safeOpenMapsUrl;
-      if (memberRefs.footerMapIframeEl.dataset.mapKey !== venueFull) {
+          if (person.role && String(person.role).trim()) {
+            const roleEl = document.createElement('p');
+            roleEl.className = 'organizer-role';
+            roleEl.textContent = String(person.role).trim();
+            meta.appendChild(roleEl);
+          }
+
+          card.append(avatar, meta);
+          memberRefs.organizersGridEl.appendChild(card);
+        });
+      }
+
+      if (memberRefs.footerNoteEl) {
+        memberRefs.footerNoteEl.textContent = merged.footer_note;
+      }
+
+      if (memberRefs.footerSocialListEl && memberRefs.footerSocialColEl) {
+        memberRefs.footerSocialListEl.replaceChildren();
+        socialLinks.forEach((item) => {
+          const linkCheck = normalizeSafeHttpsUrl(item.url, 'Social link');
+          if (!linkCheck.ok || !linkCheck.value) return;
+          const a = document.createElement('a');
+          a.href = linkCheck.value;
+          a.target = '_blank';
+          a.rel = 'noopener noreferrer';
+          a.textContent = String(item.label).trim();
+          memberRefs.footerSocialListEl.appendChild(a);
+        });
+        memberRefs.footerSocialColEl.classList.toggle(
+          'is-stage-hidden',
+          memberRefs.footerSocialListEl.children.length === 0
+        );
+      }
+
+      if (memberRefs.footerContactListEl) {
+        memberRefs.footerContactListEl.replaceChildren();
+        contacts.forEach((item) => {
+          const row = document.createElement('p');
+          row.className = 'footer-contact-row';
+          const labelText = String(item.label || '').trim();
+          const valueText = String(item.value || '').trim();
+          if (labelText) {
+            row.appendChild(document.createTextNode(`${labelText}: `));
+          }
+          const href = buildContactHref(valueText);
+          if (href) {
+            const a = document.createElement('a');
+            a.className = 'footer-contact-link';
+            a.href = href;
+            if (href.startsWith('https://')) {
+              a.target = '_blank';
+              a.rel = 'noopener noreferrer';
+            }
+            a.textContent = valueText;
+            row.appendChild(a);
+          } else {
+            row.appendChild(document.createTextNode(valueText));
+          }
+          memberRefs.footerContactListEl.appendChild(row);
+        });
+      }
+
+      if (memberRefs.footerVenueLineEl) {
+        memberRefs.footerVenueLineEl.replaceChildren(
+          document.createTextNode(`${merged.event_date} · ${merged.event_time}`),
+          document.createElement('br'),
+          document.createTextNode(venueFull)
+        );
+      }
+
+      if (memberRefs.footerOpenMapsLinkEl) {
+        memberRefs.footerOpenMapsLinkEl.href = safeOpenMapsUrl;
+      }
+      if (memberRefs.footerMapIframeEl && memberRefs.footerMapIframeEl.dataset.mapKey !== venueFull) {
         memberRefs.footerMapIframeEl.dataset.mapKey = venueFull;
         memberRefs.footerMapIframeEl.src = embedUrl;
       }
@@ -1025,7 +1086,7 @@
   }
 
   function clearStreamPlayer() {
-    if (!memberRefs) return;
+    if (!memberRefs || !memberRefs.streamPlayerWrapEl) return;
     withAppMutation(() => {
       memberRefs.streamPlayerWrapEl.hidden = true;
       memberRefs.externalStreamBarEl.hidden = true;
@@ -1087,7 +1148,7 @@
   }
 
   function renderStream(match) {
-    if (!memberRefs) return;
+    if (!memberRefs || !memberRefs.streamPlayerWrapEl) return;
 
     const streamInfo = classifyStoredStream(match?.stream_video_id);
 
@@ -1128,7 +1189,7 @@
         delete memberRefs.streamIframeEl.dataset.streamKey;
         memberRefs.noStreamStateEl.textContent =
           !match && currentRole === 'admin'
-            ? 'No match created yet — fill out Admin Stream & Scoreboard below to go live.'
+            ? 'No match created yet — open Admin in the Main Menu to add a stream link or create a match.'
             : 'No live stream linked for the current match.';
         memberRefs.noStreamStateEl.hidden = false;
       }
@@ -1141,6 +1202,7 @@
     showMatchError('');
     renderStream(latestMatch);
     syncAdminHubInputs(latestMatch);
+    if (!memberRefs.scoreboardContentEl) return;
 
     withAppMutation(() => {
       if (!latestMatch) {
@@ -1716,12 +1778,9 @@
   function startTamperGuard() {
     if (tamperObserver || typeof MutationObserver !== 'function') return;
 
-    const protectedSet = new Set([
-      loadingView,
-      authView,
-      nonMemberView,
-      errorView,
-    ]);
+    const protectedSet = new Set(
+      [loadingView, authView, nonMemberView, unauthorizedView, errorView].filter(Boolean)
+    );
 
     tamperObserver = new MutationObserver((mutations) => {
       if (isAppUpdating || isLockedDown) return;
@@ -1740,7 +1799,12 @@
           }
 
           if (memberRefs && m.target === memberRefs.view) {
-            if (currentView !== 'member' || m.target.hidden || m.target.hasAttribute('style')) {
+            if (
+              currentView !== 'member' ||
+              (PAGE_MODE === 'admin' && currentRole !== 'admin') ||
+              m.target.hidden ||
+              m.target.hasAttribute('style')
+            ) {
               triggerLocalLockdown();
               return;
             }
@@ -1748,6 +1812,13 @@
 
           if (memberRefs && memberRefs.scorerLinkEl && m.target === memberRefs.scorerLinkEl) {
             if (currentRole !== 'scorer' && currentRole !== 'admin') {
+              triggerLocalLockdown();
+              return;
+            }
+          }
+
+          if (memberRefs && memberRefs.adminLinkEl && m.target === memberRefs.adminLinkEl) {
+            if (currentRole !== 'admin') {
               triggerLocalLockdown();
               return;
             }
@@ -1769,21 +1840,27 @@
         }
 
         if (m.type === 'childList') {
-          if (m.target === nonMemberView && currentView === 'nonMember') {
+          if (
+            (m.target === nonMemberView && currentView === 'nonMember') ||
+            (unauthorizedView && m.target === unauthorizedView && currentView === 'unauthorized')
+          ) {
             triggerLocalLockdown();
             return;
           }
 
           if (m.target === appEl) {
-            const allowedNodes = new Set([
-              loadingView,
-              authView,
-              nonMemberView,
-              errorView,
-              memberTpl,
-              adminHubTpl,
-              adminSiteTpl,
-            ]);
+            const allowedNodes = new Set(
+              [
+                loadingView,
+                authView,
+                nonMemberView,
+                unauthorizedView,
+                errorView,
+                memberTpl,
+                adminHubTpl,
+                adminSiteTpl,
+              ].filter(Boolean)
+            );
             if (memberRefs && currentView === 'member') {
               allowedNodes.add(memberRefs.view);
             }
@@ -1797,6 +1874,7 @@
             for (const node of m.removedNodes) {
               if (
                 node === nonMemberView ||
+                (unauthorizedView && node === unauthorizedView) ||
                 node === authView ||
                 (memberRefs && node === memberRefs.view && currentView === 'member')
               ) {
@@ -1925,7 +2003,9 @@
       session &&
       session.access_token &&
       lastVerifiedToken === session.access_token &&
-      (currentView === 'member' || currentView === 'nonMember')
+      (currentView === 'member' ||
+        currentView === 'nonMember' ||
+        currentView === 'unauthorized')
     ) {
       return;
     }
@@ -1976,6 +2056,13 @@
       }
 
       lastVerifiedToken = session.access_token || null;
+
+      if (PAGE_MODE === 'admin' && roleText !== 'admin') {
+        currentRole = null;
+        showView('unauthorized');
+        return;
+      }
+
       const wasSameMemberRole =
         currentView === 'member' && currentRole === roleText && Boolean(memberRefs);
 
@@ -1986,7 +2073,10 @@
         currentRole = roleText;
         mountMemberView(roleText, session.user?.email || '');
         ensureRealtimeSubscribed();
-        await Promise.all([fetchLatestMatch(), fetchSiteSettings()]);
+        await Promise.all([
+          PAGE_MODE === 'schedule' ? Promise.resolve() : fetchLatestMatch(),
+          fetchSiteSettings(),
+        ]);
       } else {
         renderStream(latestMatch);
         renderSiteSettings(latestSiteSettings || DEFAULT_SITE_SETTINGS);
@@ -2051,6 +2141,11 @@
   nonMemberSignOutBtn.addEventListener('click', () =>
     handleSignOut(nonMemberSignOutBtn)
   );
+  if (unauthSignOutBtn) {
+    unauthSignOutBtn.addEventListener('click', () =>
+      handleSignOut(unauthSignOutBtn)
+    );
+  }
   errorSignOutBtn.addEventListener('click', () => handleSignOut(errorSignOutBtn));
   retryRoleBtn.addEventListener('click', () =>
     evaluateSession(activeSession, { force: true })
@@ -2058,7 +2153,9 @@
 
   document.addEventListener('visibilitychange', () => {
     if (document.visibilityState === 'visible' && currentView === 'member' && !isLockedDown) {
-      fetchLatestMatch();
+      if (PAGE_MODE !== 'schedule') {
+        fetchLatestMatch();
+      }
       fetchSiteSettings();
     }
   });

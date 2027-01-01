@@ -215,6 +215,7 @@
     const navMenuToggle = fragment.getElementById('nav-menu-toggle');
     const navMenu = fragment.getElementById('nav-menu');
     const scorerLinkEl = fragment.getElementById('scorer-link');
+    const adminLinkEl = fragment.getElementById('admin-link');
     const signOutBtn = fragment.getElementById('sign-out-btn');
     const container = fragment.getElementById('highlights-container');
     const highlightsErrorEl = fragment.getElementById('highlights-error');
@@ -229,6 +230,15 @@
       scorerLinkEl.hidden = false;
     } else {
       scorerLinkEl.remove();
+    }
+
+    const isAdmin = roleText === 'admin';
+    if (adminLinkEl) {
+      if (isAdmin) {
+        adminLinkEl.hidden = false;
+      } else {
+        adminLinkEl.remove();
+      }
     }
 
     if (navMenuToggle && navMenu) {
@@ -264,6 +274,7 @@
     highlightsRefs = {
       view,
       scorerLinkEl: canScore ? scorerLinkEl : null,
+      adminLinkEl: isAdmin ? adminLinkEl : null,
       container,
       highlightsErrorEl,
       noHighlightsCard,
@@ -416,6 +427,13 @@
 
           if (highlightsRefs && highlightsRefs.scorerLinkEl && m.target === highlightsRefs.scorerLinkEl) {
             if (currentRole !== 'scorer' && currentRole !== 'admin') {
+              triggerLocalLockdown();
+              return;
+            }
+          }
+
+          if (highlightsRefs && highlightsRefs.adminLinkEl && m.target === highlightsRefs.adminLinkEl) {
+            if (currentRole !== 'admin') {
               triggerLocalLockdown();
               return;
             }

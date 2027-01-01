@@ -1,0 +1,473 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+  <meta name="theme-color" content="#0a1538">
+  <link rel="icon" href="data:,">
+  <title>Schedule &amp; Tournament Info · ISHRAE Premier League 2K26-27</title>
+  <link rel="stylesheet" href="./style.css">
+</head>
+<body data-page="schedule">
+  <main id="app" class="app-shell">
+    <!-- Initial loading state while session & membership are checked -->
+    <section id="loading-view" class="center-screen auth-backdrop" aria-live="polite">
+      <div class="spinner" aria-hidden="true"></div>
+      <p id="loading-text" class="status-text">Checking access…</p>
+    </section>
+
+    <!-- Unauthenticated Google sign-in view (kept private) -->
+    <section id="auth-view" class="center-screen auth-backdrop" hidden>
+      <div class="card auth-card">
+        <div class="brand-mark" aria-hidden="true">
+          <svg viewBox="0 0 32 32" width="28" height="28" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M10 26V8m6 18V8m6 18V8M8 8h16" />
+            <circle cx="24" cy="23" r="3" fill="currentColor" stroke="none" />
+          </svg>
+        </div>
+        <h1>Schedule &amp; Info</h1>
+        <p class="subtitle">Sign in with your Google account to view the tournament fixture and rules.</p>
+
+        <p id="auth-error" class="error-banner" role="alert" hidden></p>
+
+        <button id="sign-in-btn" type="button" class="btn btn-google btn-pill">
+          <span class="google-badge" aria-hidden="true">
+            <svg viewBox="0 0 24 24" width="16" height="16">
+              <path fill="#4285F4" d="M23.745 12.27c0-.7-.06-1.4-.19-2.07H12v4.51h6.6c-.29 1.52-1.14 2.82-2.4 3.68v3.05h3.88c2.27-2.09 3.665-5.17 3.665-9.17Z" />
+              <path fill="#34A853" d="M12 24c3.24 0 5.95-1.08 7.93-2.91l-3.88-3.05c-1.08.72-2.45 1.16-4.05 1.16-3.12 0-5.77-2.11-6.72-4.96H1.29v3.14C3.26 21.3 7.31 24 12 24Z" />
+              <path fill="#FBBC05" d="M5.28 14.24c-.24-.72-.38-1.49-.38-2.24s.14-1.52.38-2.24V6.62H1.29C.47 8.24 0 10.06 0 12s.47 3.76 1.29 5.38l3.99-3.14Z" />
+              <path fill="#EA4335" d="M12 4.75c1.77 0 3.35.61 4.6 1.8l3.42-3.42C17.95 1.19 15.24 0 12 0 7.31 0 3.26 2.7 1.29 6.62l3.99 3.14c.95-2.85 3.6-4.96 6.72-4.96Z" />
+            </svg>
+          </span>
+          <span>Sign in with Google</span>
+        </button>
+
+        <p class="auth-footer">
+          <a href="./privacy.html" class="btn-link">Privacy Policy</a>
+        </p>
+      </div>
+    </section>
+
+    <!-- Non-member gate (when my_role returns null) -->
+    <section id="non-member-view" class="center-screen" hidden>
+      <div class="non-member-box">
+        <p class="non-member-text">Not a member</p>
+        <button id="non-member-sign-out-btn" type="button" class="btn-link">Sign out</button>
+      </div>
+    </section>
+
+    <!-- Fail-closed error view if RPC fails unexpectedly -->
+    <section id="error-view" class="center-screen auth-backdrop" hidden>
+      <div class="card auth-card">
+        <p id="rpc-error-message" class="error-banner" role="alert"></p>
+        <div class="action-row">
+          <button id="retry-role-btn" type="button" class="btn btn-primary">Try again</button>
+          <button id="error-sign-out-btn" type="button" class="btn btn-secondary">Sign out</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- Authenticated member schedule view (mounted only after my_role succeeds) -->
+    <template id="member-tpl">
+      <section id="member-view" class="member-layout">
+        <header class="topbar">
+          <div class="topbar-inner">
+            <div class="topbar-brand-row">
+              <div class="topbar-title-group">
+                <a href="./index.html" class="brand-wordmark">
+                  <span class="brand-crest" aria-hidden="true">
+                    <svg viewBox="0 0 32 32" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round">
+                      <path d="M10 26V8m6 18V8m6 18V8M8 8h16" />
+                    </svg>
+                  </span>
+                  <span class="brand-stack">
+                    <span class="brand-line-top">ISHRAE</span>
+                    <span class="brand-line-bottom">Premier League</span>
+                  </span>
+                </a>
+                <span id="member-role" class="role-badge"></span>
+              </div>
+
+              <button
+                id="nav-menu-toggle"
+                type="button"
+                class="btn btn-nav btn-compact btn-pill menu-toggle-btn"
+                aria-expanded="false"
+                aria-controls="nav-menu"
+              >
+                <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true">
+                  <path d="M4 7h16M4 12h16M4 17h16" />
+                </svg>
+                <span>Menu</span>
+              </button>
+            </div>
+
+            <nav id="nav-menu" class="main-nav" aria-label="Main Menu">
+              <a href="./index.html" class="nav-link">Live Hub</a>
+              <a href="./schedule.html" class="nav-link nav-link--active">Schedule</a>
+              <a href="./highlights.html" class="nav-link">Highlights</a>
+              <a id="scorer-link" href="./scorer.html" class="nav-link" hidden>Scorer</a>
+              <a id="admin-link" href="./admin.html" class="nav-link" hidden>Admin</a>
+              <a href="./privacy.html" class="nav-link">Privacy</a>
+
+              <div class="topbar-actions">
+                <span id="member-email" class="user-email"></span>
+                <button id="sign-out-btn" type="button" class="btn btn-nav btn-compact btn-pill">Sign out</button>
+              </div>
+            </nav>
+          </div>
+        </header>
+
+        <div class="hero-banner">
+          <div class="hero-inner">
+            <span id="hero-kicker" class="hero-kicker">Organised by ISHRAE AIKTC · Powered by ISHRAE Mumbai Chapter</span>
+            <h1 class="hero-title">Schedule &amp; <span class="hero-accent">Tournament Info</span></h1>
+            <p class="hero-subtitle">22-Team Knockout Fixture · 33 matches across 2 turfs · Points, NRR tie-breakers, and Super Over rules.</p>
+
+            <div class="hero-meta-strip">
+              <span id="hero-date-chip" class="hero-meta-chip">Date: Tue, 26 Jan 2027</span>
+              <span id="hero-time-chip" class="hero-meta-chip">Schedule: 8:30 AM – 7:00 PM</span>
+              <span id="hero-venue-chip" class="hero-meta-chip">Venue: Vasantdada Patil College of Engineering</span>
+              <span id="hero-prize-chip" class="hero-meta-chip hero-meta-chip--amber">Prize Pool: ₹20,000</span>
+            </div>
+
+            <div class="hero-actions">
+              <a href="#schedule-card" class="btn btn-accent btn-compact btn-pill">Fixture Table ↓</a>
+              <a href="#tournament-card" class="btn btn-hero-glass btn-compact btn-pill">Prizes &amp; Rules</a>
+              <a id="hero-register-link" class="btn btn-hero-glass btn-compact btn-pill" target="_blank" rel="noopener noreferrer" hidden>Register Team ↗</a>
+              <a href="./index.html" class="btn btn-hero-glass btn-compact btn-pill">Back to Live Hub</a>
+            </div>
+          </div>
+        </div>
+
+        <div id="member-grid" class="container member-grid">
+          <!-- Matchday Schedule & Formation (22-Team Knockout Fixture) -->
+          <article id="schedule-card" class="card card-full">
+            <div class="card-header">
+              <h2>Matchday Schedule &amp; Formation</h2>
+              <span class="pill">33 Matches · 2 Turfs</span>
+            </div>
+
+            <p class="schedule-lead">
+              22-Team Knockout Tournament · 30-minute matches · 1-minute changeover · 1-hour compulsory lunch · Target finish: before 7:00 PM
+            </p>
+
+            <div class="stat-tiles-grid schedule-summary-grid">
+              <div class="stat-tile">
+                <span class="stat-num">22</span>
+                <span class="stat-label">Teams</span>
+              </div>
+              <div class="stat-tile">
+                <span class="stat-num">2 Turfs</span>
+                <span class="stat-label">Concurrent</span>
+              </div>
+              <div class="stat-tile">
+                <span class="stat-num">30 min</span>
+                <span class="stat-label">Match Length</span>
+              </div>
+              <div class="stat-tile">
+                <span class="stat-num">1 min</span>
+                <span class="stat-label">Changeover</span>
+              </div>
+              <div class="stat-tile">
+                <span class="stat-num">2 / Team</span>
+                <span class="stat-label">Guaranteed</span>
+              </div>
+              <div class="stat-tile">
+                <span class="stat-num">12</span>
+                <span class="stat-label">Qualifiers</span>
+              </div>
+              <div class="stat-tile">
+                <span class="stat-num">11:35–12:35</span>
+                <span class="stat-label">Lunch Break</span>
+              </div>
+              <div class="stat-tile">
+                <span class="stat-num">7:00 PM</span>
+                <span class="stat-label">Deadline</span>
+              </div>
+            </div>
+
+            <div class="schedule-filter-bar" role="group" aria-label="Filter tournament schedule">
+              <button type="button" class="filter-chip is-active" data-schedule-filter="all" aria-pressed="true">All Stages</button>
+              <button type="button" class="filter-chip" data-schedule-filter="round-1" aria-pressed="false">1. Round 1</button>
+              <button type="button" class="filter-chip" data-schedule-filter="round-2" aria-pressed="false">3. Round 2</button>
+              <button type="button" class="filter-chip" data-schedule-filter="knockout" aria-pressed="false">5–8. Knockouts</button>
+              <button type="button" class="filter-chip" data-schedule-filter="rules" aria-pressed="false">Points &amp; Rules</button>
+            </div>
+
+            <div class="schedule-stages">
+              <section class="schedule-stage" data-schedule-stage="round-1">
+                <div class="schedule-stage-header">
+                  <h3>1. Round 1 – First match for every team</h3>
+                  <span class="schedule-time-tag">8:30 AM – 11:35 AM</span>
+                </div>
+                <div class="schedule-table-wrap">
+                  <table class="schedule-table">
+                    <thead>
+                      <tr>
+                        <th scope="col">Time</th>
+                        <th scope="col">Turf 1</th>
+                        <th scope="col">Turf 2</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      <tr><td>8:30–9:00 AM</td><td><strong>Match 1:</strong> T1 vs T2</td><td><strong>Match 2:</strong> T3 vs T4</td></tr>
+                      <tr><td>9:01–9:31 AM</td><td><strong>Match 3:</strong> T5 vs T6</td><td><strong>Match 4:</strong> T7 vs T8</td></tr>
+                      <tr><td>9:32–10:02 AM</td><td><strong>Match 5:</strong> T9 vs T10</td><td><strong>Match 6:</strong> T11 vs T12</td></tr>
+                      <tr><td>10:03–10:33 AM</td><td><strong>Match 7:</strong> T13 vs T14</td><td><strong>Match 8:</strong> T15 vs T16</td></tr>
+                      <tr><td>10:34–11:04 AM</td><td><strong>Match 9:</strong> T17 vs T18</td><td><strong>Match 10:</strong> T19 vs T20</td></tr>
+                      <tr><td>11:05–11:35 AM</td><td><strong>Match 11:</strong> T21 vs T22</td><td><span class="schedule-reserve">Free / reserve</span></td></tr>
+                    </tbody>
+                  </table>
+                </div>
+              </section>
+
+              <section class="schedule-stage schedule-break-banner" data-schedule-stage="lunch" data-schedule-stages="round-1,round-2">
+                <strong>2. Compulsory lunch break:</strong> 11:35 AM–12:35 PM (60 minutes)
+              </section>
+
+              <section class="schedule-stage" data-schedule-stage="round-2">
+                <div class="schedule-stage-header">
+                  <h3>3. Round 2 – Second match for every team</h3>
+                  <span class="schedule-time-tag">12:35 PM – 3:40 PM</span>
+                </div>
+                <div class="schedule-table-wrap">
+                  <table class="schedule-table">
+                    <thead>
+                      <tr>
+                        <th scope="col">Time</th>
+                        <th scope="col">Turf 1</th>
+                        <th scope="col">Turf 2</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      <tr><td>12:35–1:05 PM</td><td><strong>Match 12</strong></td><td><strong>Match 13</strong></td></tr>
+                      <tr><td>1:06–1:36 PM</td><td><strong>Match 14</strong></td><td><strong>Match 15</strong></td></tr>
+                      <tr><td>1:37–2:07 PM</td><td><strong>Match 16</strong></td><td><strong>Match 17</strong></td></tr>
+                      <tr><td>2:08–2:38 PM</td><td><strong>Match 18</strong></td><td><strong>Match 19</strong></td></tr>
+                      <tr><td>2:39–3:09 PM</td><td><strong>Match 20</strong></td><td><strong>Match 21</strong></td></tr>
+                      <tr><td>3:10–3:40 PM</td><td><strong>Match 22</strong></td><td><span class="schedule-reserve">Free / reserve</span></td></tr>
+                    </tbody>
+                  </table>
+                </div>
+                <p class="schedule-note">
+                  <strong>Round 2 pairings:</strong> Draw publicly after Round 1; avoid repeat opponents and, where possible, pair teams with similar results.
+                </p>
+              </section>
+
+              <section class="schedule-stage event-subblock" data-schedule-stage="rules" data-schedule-stages="knockout,rules">
+                <div class="schedule-stage-header">
+                  <h3>4. Qualification &amp; Ranking + Tournament Rules</h3>
+                  <span class="schedule-time-tag">3:40 – 3:41 PM</span>
+                </div>
+                <ul class="event-list">
+                  <li><strong>Points system:</strong> Win = 2 points | Draw = 1 point | Loss = 0 points. Rank by combined points from both guaranteed matches.</li>
+                  <li><strong>Qualifiers &amp; seeding:</strong> Top 12 teams qualify. Top 4 seed directly into the Quarter-Finals; ranks 5–12 contest the Preliminary Knockout.</li>
+                  <li><strong>Tie-breakers:</strong> (1) Net Run Rate (NRR), (2) head-to-head, (3) public draw if still tied.</li>
+                  <li><strong>Match &amp; fairness rules:</strong> Every match is 30 minutes with 1-minute changeovers; teams must be ready in advance. Same playing rules throughout. Decide tied knockout matches by <strong>Super Over</strong>.</li>
+                </ul>
+              </section>
+
+              <section class="schedule-stage" data-schedule-stage="knockout">
+                <div class="schedule-stage-header">
+                  <h3>Knockout Stages &amp; Grand Final</h3>
+                  <span class="schedule-time-tag">3:41 PM – 7:00 PM</span>
+                </div>
+
+                <div class="knockout-stack">
+                  <div>
+                    <p class="knockout-subhead">5. Preliminary knockout – ranks 5–12 (3:41–4:42 PM)</p>
+                    <div class="schedule-table-wrap">
+                      <table class="schedule-table">
+                        <thead>
+                          <tr><th scope="col">Time</th><th scope="col">Turf 1</th><th scope="col">Turf 2</th></tr>
+                        </thead>
+                        <tbody>
+                          <tr><td>3:41–4:11 PM</td><td><strong>Preliminary 1:</strong> Rank 5 vs Rank 12</td><td><strong>Preliminary 2:</strong> Rank 6 vs Rank 11</td></tr>
+                          <tr><td>4:12–4:42 PM</td><td><strong>Preliminary 3:</strong> Rank 7 vs Rank 10</td><td><strong>Preliminary 4:</strong> Rank 8 vs Rank 9</td></tr>
+                        </tbody>
+                      </table>
+                    </div>
+                  </div>
+
+                  <div>
+                    <p class="knockout-subhead">6. Quarter-finals (4:43–5:44 PM)</p>
+                    <div class="schedule-table-wrap">
+                      <table class="schedule-table">
+                        <thead>
+                          <tr><th scope="col">Time</th><th scope="col">Turf 1</th><th scope="col">Turf 2</th></tr>
+                        </thead>
+                        <tbody>
+                          <tr><td>4:43–5:13 PM</td><td><strong>QF 1:</strong> Rank 1 vs Winner (8/9)</td><td><strong>QF 2:</strong> Rank 4 vs Winner (5/12)</td></tr>
+                          <tr><td>5:14–5:44 PM</td><td><strong>QF 3:</strong> Rank 2 vs Winner (7/10)</td><td><strong>QF 4:</strong> Rank 3 vs Winner (6/11)</td></tr>
+                        </tbody>
+                      </table>
+                    </div>
+                  </div>
+
+                  <div>
+                    <p class="knockout-subhead">7. Semi-finals (5:45–6:15 PM)</p>
+                    <div class="schedule-table-wrap">
+                      <table class="schedule-table">
+                        <thead>
+                          <tr><th scope="col">Time</th><th scope="col">Turf 1</th><th scope="col">Turf 2</th></tr>
+                        </thead>
+                        <tbody>
+                          <tr><td>5:45–6:15 PM</td><td><strong>SF 1:</strong> Winner QF 1 vs Winner QF 2</td><td><strong>SF 2:</strong> Winner QF 3 vs Winner QF 4</td></tr>
+                        </tbody>
+                      </table>
+                    </div>
+                  </div>
+
+                  <div>
+                    <p class="knockout-subhead">8. Grand final and closing (6:16–7:00 PM)</p>
+                    <div class="schedule-table-wrap">
+                      <table class="schedule-table schedule-table--two-col">
+                        <thead>
+                          <tr><th scope="col">Time</th><th scope="col">Activity</th></tr>
+                        </thead>
+                        <tbody>
+                          <tr><td>6:16–6:46 PM</td><td><strong>Grand Final:</strong> Winner SF 1 vs Winner SF 2 (Turf 1)</td></tr>
+                          <tr><td>6:46–7:00 PM</td><td>Prize distribution, photographs and closing ceremony</td></tr>
+                        </tbody>
+                      </table>
+                    </div>
+                  </div>
+                </div>
+              </section>
+            </div>
+          </article>
+
+          <!-- Tournament Information Card (from flyer) -->
+          <article id="tournament-card" class="card card-full">
+            <div class="card-header">
+              <h2>Tournament Info &amp; Prizes</h2>
+              <span class="pill">Chillers &amp; Sixers Edition</span>
+            </div>
+
+            <div class="event-details-grid">
+              <div class="event-metrics-column">
+                <div class="stat-tiles-grid event-stat-grid">
+                  <div class="stat-tile">
+                    <span id="info-prize-pool" class="stat-num">₹20,000</span>
+                    <span class="stat-label">Prize Pool</span>
+                  </div>
+                  <div class="stat-tile">
+                    <span class="stat-num">22 Teams</span>
+                    <span class="stat-label">11 Student · 11 Industry</span>
+                  </div>
+                  <div class="stat-tile">
+                    <span id="info-entry-fee" class="stat-num">₹200 / ₹500</span>
+                    <span class="stat-label">Member / Non-Member</span>
+                  </div>
+                  <div class="stat-tile">
+                    <span class="stat-num">Min 7</span>
+                    <span class="stat-label">ISHRAE / Student Team</span>
+                  </div>
+                </div>
+
+                <div class="event-meta-list">
+                  <p id="info-date-time"><strong>Date:</strong> Tue, 26 Jan 2027 · <strong>Schedule:</strong> 8:30 AM – 7:00 PM (Lunch 11:35 AM–12:35 PM)</p>
+                  <p id="info-venue-line"><strong>Venue:</strong> Vasantdada Patil College of Engineering (2 Turfs · 33 Matches)</p>
+                  <p id="info-organizers-line"><strong>Organised by:</strong> ISHRAE AIKTC · <strong>Powered by:</strong> ISHRAE Mumbai Chapter</p>
+                </div>
+              </div>
+
+              <div class="event-rules-column">
+                <div class="event-subblock">
+                  <h3>Trophies &amp; Prizes</h3>
+                  <div class="trophy-pills">
+                    <span class="trophy-pill">Winner Trophy</span>
+                    <span class="trophy-pill">Runner-up Trophy</span>
+                    <span class="trophy-pill">Best Batsman</span>
+                    <span class="trophy-pill">Best Bowler</span>
+                    <span class="trophy-pill">Best Fielder</span>
+                    <span class="trophy-pill">Man of the Series</span>
+                  </div>
+                </div>
+
+                <div class="event-subblock">
+                  <h3>Format &amp; Registration</h3>
+                  <ul class="event-list">
+                    <li>11 players per squad (student teams require at least 7 ISHRAE members; remaining may be non-members).</li>
+                    <li>Team captains submit an Excel sheet with all 11 players' Full Name, Contact Number, and ISHRAE Membership ID or College ID.</li>
+                    <li>Collective team fee payment is completed by the Team Captain via the registration form QR code.</li>
+                  </ul>
+                  <div id="info-register-wrap" class="info-register-wrap is-stage-hidden">
+                    <a id="info-register-link" class="btn btn-primary btn-compact" target="_blank" rel="noopener noreferrer">Open Registration Link ↗</a>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </article>
+        </div>
+
+        <footer class="site-footer">
+          <div class="footer-inner footer-inner--four">
+            <div>
+              <div class="brand-wordmark">
+                <span class="brand-crest" aria-hidden="true">
+                  <svg viewBox="0 0 32 32" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round">
+                    <path d="M10 26V8m6 18V8m6 18V8M8 8h16" />
+                  </svg>
+                </span>
+                <span class="brand-stack">
+                  <span class="brand-line-top">ISHRAE</span>
+                  <span class="brand-line-bottom">Premier League</span>
+                </span>
+              </div>
+              <p id="footer-note" class="footer-copy">Chillers &amp; Sixers Edition 2K26-27 · ISHRAE AIKTC × ISHRAE Mumbai Chapter.</p>
+            </div>
+
+            <div>
+              <p class="footer-heading">Quick Links</p>
+              <div class="footer-links">
+                <a href="./index.html">Live Hub</a>
+                <a href="./schedule.html">Schedule &amp; Info</a>
+                <a href="./highlights.html">Highlights</a>
+                <a href="./privacy.html">Privacy Policy</a>
+              </div>
+            </div>
+
+            <div id="footer-social-col" class="is-stage-hidden">
+              <p class="footer-heading">Connect With Us</p>
+              <div id="footer-social-list" class="footer-links"></div>
+            </div>
+
+            <div>
+              <p class="footer-heading">Venue &amp; Contact</p>
+              <div id="footer-contact-list" class="footer-contact-list"></div>
+              <p id="footer-venue-line" class="footer-copy">Tue, 26 Jan 2027 · 8:30 AM – 7:00 PM<br>Vasantdada Patil College of Engineering</p>
+            </div>
+          </div>
+
+          <div class="footer-map-shell">
+            <div class="footer-map-card">
+              <a
+                id="footer-open-maps-link"
+                href="https://www.google.com/maps/search/?api=1&amp;query=Vasantdada+Patil+College+of+Engineering"
+                class="map-open-pill"
+                target="_blank"
+                rel="noopener noreferrer"
+              >
+                Open in Maps ↗
+              </a>
+              <iframe
+                id="footer-map-iframe"
+                class="footer-map-iframe"
+                title="Tournament venue location map"
+                loading="lazy"
+                referrerpolicy="no-referrer-when-downgrade"
+              ></iframe>
+            </div>
+          </div>
+        </footer>
+      </section>
+    </template>
+  </main>
+
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.121.0"></script>
+  <script src="./config.js"></script>
+  <script src="./app.js"></script>
+</body>
+</html>
