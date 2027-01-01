@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
   <meta name="theme-color" content="#0a1538">
   <link rel="icon" href="data:,">
-  <title>Club Cricket</title>
+  <title>ISHRAE Premier League 2K26-27 · Club Cricket</title>
   <link rel="stylesheet" href="./style.css">
 </head>
 <body>
@@ -16,7 +16,7 @@
       <p id="loading-text" class="status-text">Checking access…</p>
     </section>
 
-    <!-- Unauthenticated Google sign-in view -->
+    <!-- Unauthenticated Google sign-in view (kept private) -->
     <section id="auth-view" class="center-screen auth-backdrop" hidden>
       <div class="card auth-card">
         <div class="brand-mark" aria-hidden="true">
@@ -72,43 +72,76 @@
       <section id="member-view" class="member-layout">
         <header class="topbar">
           <div class="topbar-inner">
-            <div class="topbar-title-group">
-              <a href="./index.html" class="brand-wordmark">
-                <span class="brand-crest" aria-hidden="true">
-                  <svg viewBox="0 0 32 32" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round">
-                    <path d="M10 26V8m6 18V8m6 18V8M8 8h16" />
-                  </svg>
-                </span>
-                <span class="brand-stack">
-                  <span class="brand-line-top">Club</span>
-                  <span class="brand-line-bottom">Cricket</span>
-                </span>
-              </a>
-              <span id="member-role" class="role-badge"></span>
+            <div class="topbar-brand-row">
+              <div class="topbar-title-group">
+                <a href="./index.html" class="brand-wordmark">
+                  <span class="brand-crest" aria-hidden="true">
+                    <svg viewBox="0 0 32 32" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round">
+                      <path d="M10 26V8m6 18V8m6 18V8M8 8h16" />
+                    </svg>
+                  </span>
+                  <span class="brand-stack">
+                    <span class="brand-line-top">ISHRAE</span>
+                    <span class="brand-line-bottom">Premier League</span>
+                  </span>
+                </a>
+                <span id="member-role" class="role-badge"></span>
+              </div>
+
+              <button
+                id="nav-menu-toggle"
+                type="button"
+                class="btn btn-nav btn-compact btn-pill menu-toggle-btn"
+                aria-expanded="false"
+                aria-controls="nav-menu"
+              >
+                <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true">
+                  <path d="M4 7h16M4 12h16M4 17h16" />
+                </svg>
+                <span>Menu</span>
+              </button>
             </div>
-            <div class="topbar-actions">
-              <span id="member-email" class="user-email"></span>
-              <a href="./highlights.html" class="btn btn-nav btn-compact btn-pill">Highlights</a>
-              <a id="scorer-link" href="./scorer.html" class="btn btn-nav-primary btn-compact btn-pill" hidden>Scorer</a>
-              <button id="sign-out-btn" type="button" class="btn btn-nav btn-compact btn-pill">Sign out</button>
-            </div>
+
+            <nav id="nav-menu" class="main-nav" aria-label="Main Menu">
+              <a href="./index.html" class="nav-link nav-link--active">Live Hub</a>
+              <a href="#stream-card" class="nav-link">Stream</a>
+              <a href="#scoreboard-card" class="nav-link">Score</a>
+              <a href="#tournament-card" class="nav-link">Event Info</a>
+              <a href="./highlights.html" class="nav-link">Highlights</a>
+              <a href="./privacy.html" class="nav-link">Privacy</a>
+
+              <div class="topbar-actions">
+                <span id="member-email" class="user-email"></span>
+                <a id="scorer-link" href="./scorer.html" class="btn btn-nav-primary btn-compact btn-pill" hidden>Scorer</a>
+                <button id="sign-out-btn" type="button" class="btn btn-nav btn-compact btn-pill">Sign out</button>
+              </div>
+            </nav>
           </div>
         </header>
 
         <div class="hero-banner">
           <div class="hero-inner">
-            <span class="hero-kicker">Private Group Broadcast</span>
-            <h1 class="hero-title">Match <span class="hero-accent">Live Hub</span></h1>
-            <p class="hero-subtitle">Unlisted match stream, real-time scoreboard, and match highlight clips.</p>
+            <span class="hero-kicker">Organised by ISHRAE AIKTC · Powered by ISHRAE Mumbai Chapter</span>
+            <h1 class="hero-title">ISHRAE Premier League <span class="hero-accent">2K26-27</span></h1>
+            <p class="hero-subtitle">Underarm Cricket · Chillers &amp; Sixers Edition — live stream, real-time scoreboard, and match highlights.</p>
+
+            <div class="hero-meta-strip">
+              <span class="hero-meta-chip">Date: Tue, 26 Jan 2027</span>
+              <span class="hero-meta-chip">Time: 7 AM – 9 PM</span>
+              <span class="hero-meta-chip">Venue: Vasantdada Patil College of Engineering</span>
+              <span class="hero-meta-chip hero-meta-chip--amber">Prize Pool: ₹20,000</span>
+            </div>
+
             <div class="hero-actions">
               <a href="#stream-card" class="btn btn-accent btn-compact btn-pill">Watch Stream →</a>
-              <a href="./highlights.html" class="btn btn-hero-glass btn-compact btn-pill">Explore Highlights</a>
+              <a href="#tournament-card" class="btn btn-hero-glass btn-compact btn-pill">Tournament Info</a>
+              <a href="./highlights.html" class="btn btn-hero-glass btn-compact btn-pill">Highlights</a>
             </div>
           </div>
         </div>
 
         <div id="member-grid" class="container member-grid">
-          <!-- 3 Dark Feature Jump Cards -->
+          <!-- Main Menu / Quick Jump Cards -->
           <div class="feature-strip card-full">
             <a href="#stream-card" class="feature-tile">
               <div>
@@ -137,18 +170,17 @@
               <span class="feature-cta">View Score →</span>
             </a>
 
-            <a href="./highlights.html" class="feature-tile">
+            <a href="#tournament-card" class="feature-tile">
               <div>
                 <div class="feature-icon-box" aria-hidden="true">
                   <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                    <rect x="2" y="4" width="20" height="16" rx="2" />
-                    <path d="M10 9l5 3-5 3V9z" />
+                    <path d="M6 9H4.5a2.5 2.5 0 0 1 0-5H6M18 9h1.5a2.5 2.5 0 0 0 0-5H18M4 22h16M10 14.66V17c0 .55-.47.98-.97 1.21C7.85 18.75 7 20.24 7 22M14 14.66V17c0 .55.47.98.97 1.21C16.15 18.75 17 20.24 17 22M18 2H6v7a6 6 0 0 0 12 0V2Z" />
                   </svg>
                 </div>
-                <h3 class="feature-title">Highlights</h3>
-                <p class="feature-desc">Replay wickets, boundaries &amp; clips.</p>
+                <h3 class="feature-title">Event &amp; Prizes</h3>
+                <p class="feature-desc">₹20,000 pool · 22 teams · rules.</p>
               </div>
-              <span class="feature-cta">Open Clips →</span>
+              <span class="feature-cta">View Details →</span>
             </a>
           </div>
 
@@ -237,6 +269,66 @@
               </div>
             </div>
           </article>
+
+          <!-- Tournament Information Card (from flyer) -->
+          <article id="tournament-card" class="card card-full">
+            <div class="card-header">
+              <h2>Tournament Info</h2>
+              <span class="pill">Chillers &amp; Sixers Edition</span>
+            </div>
+
+            <div class="event-details-grid">
+              <div class="event-metrics-column">
+                <div class="stat-tiles-grid event-stat-grid">
+                  <div class="stat-tile">
+                    <span class="stat-num">₹20,000</span>
+                    <span class="stat-label">Prize Pool</span>
+                  </div>
+                  <div class="stat-tile">
+                    <span class="stat-num">22 Teams</span>
+                    <span class="stat-label">11 Student · 11 Industry</span>
+                  </div>
+                  <div class="stat-tile">
+                    <span class="stat-num">₹200 / ₹500</span>
+                    <span class="stat-label">Member / Non-Member</span>
+                  </div>
+                  <div class="stat-tile">
+                    <span class="stat-num">Min 7</span>
+                    <span class="stat-label">ISHRAE / Student Team</span>
+                  </div>
+                </div>
+
+                <div class="event-meta-list">
+                  <p><strong>Date:</strong> Tue, 26 Jan 2027 · <strong>Time:</strong> 7 AM – 9 PM</p>
+                  <p><strong>Venue:</strong> Vasantdada Patil College of Engineering</p>
+                  <p><strong>Organised by:</strong> ISHRAE AIKTC · <strong>Powered by:</strong> ISHRAE Mumbai Chapter</p>
+                </div>
+              </div>
+
+              <div class="event-rules-column">
+                <div class="event-subblock">
+                  <h3>Trophies &amp; Prizes</h3>
+                  <div class="trophy-pills">
+                    <span class="trophy-pill">Winner Trophy</span>
+                    <span class="trophy-pill">Runner-up Trophy</span>
+                    <span class="trophy-pill">Best Batsman</span>
+                    <span class="trophy-pill">Best Bowler</span>
+                    <span class="trophy-pill">Best Fielder</span>
+                    <span class="trophy-pill">Man of the Series</span>
+                  </div>
+                </div>
+
+                <div class="event-subblock">
+                  <h3>Format &amp; Registration</h3>
+                  <ul class="event-list">
+                    <li>11 players per squad (student teams require at least 7 ISHRAE members; remaining may be non-members).</li>
+                    <li>Team captains submit an Excel sheet with all 11 players' Full Name, Contact Number, and ISHRAE Membership ID or College ID.</li>
+                    <li>Collective team fee payment is completed by the Team Captain via the registration form QR code.</li>
+                  </ul>
+                </div>
+              </div>
+            </div>
+          </article>
         </div>
 
         <footer class="site-footer">
@@ -249,25 +341,28 @@
                   </svg>
                 </span>
                 <span class="brand-stack">
-                  <span class="brand-line-top">Club</span>
-                  <span class="brand-line-bottom">Cricket</span>
+                  <span class="brand-line-top">ISHRAE</span>
+                  <span class="brand-line-bottom">Premier League</span>
                 </span>
               </div>
-              <p class="footer-copy">Private group streaming &amp; live cricket scoreboard.</p>
+              <p class="footer-copy">Chillers &amp; Sixers Edition 2K26-27 · ISHRAE AIKTC × ISHRAE Mumbai Chapter.</p>
             </div>
 
             <div>
-              <p class="footer-heading">Quick Links</p>
+              <p class="footer-heading">Main Menu</p>
               <div class="footer-links">
                 <a href="./index.html">Live Hub</a>
+                <a href="#stream-card">Stream</a>
+                <a href="#scoreboard-card">Score</a>
+                <a href="#tournament-card">Event Info</a>
                 <a href="./highlights.html">Highlights</a>
                 <a href="./privacy.html">Privacy Policy</a>
               </div>
             </div>
 
             <div>
-              <p class="footer-heading">Group Access</p>
-              <p class="footer-copy">Approved members only · Google Sign-In + RLS</p>
+              <p class="footer-heading">Venue &amp; Schedule</p>
+              <p class="footer-copy">Tue, 26 Jan 2027 · 7 AM – 9 PM<br>Vasantdada Patil College of Engineering</p>
             </div>
           </div>
         </footer>
@@ -295,7 +390,7 @@
                 type="text"
                 maxlength="100"
                 autocomplete="off"
-                placeholder="e.g. Sunday Morning T20"
+                placeholder="e.g. ISHRAE IPL Match 1"
               >
             </label>
 

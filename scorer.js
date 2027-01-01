@@ -290,6 +290,8 @@
     const view = fragment.getElementById('scorer-view');
     const scorerRoleEl = fragment.getElementById('scorer-role');
     const scorerEmailEl = fragment.getElementById('scorer-email');
+    const navMenuToggle = fragment.getElementById('nav-menu-toggle');
+    const navMenu = fragment.getElementById('nav-menu');
     const signOutBtn = fragment.getElementById('sign-out-btn');
 
     const scorerMatchIdEl = fragment.getElementById('scorer-match-id');
@@ -350,6 +352,30 @@
         closeSecondInningsModal();
       }
     });
+    if (navMenuToggle && navMenu) {
+      const setMenuOpen = (open) => {
+        navMenu.classList.toggle('is-open', open);
+        navMenuToggle.setAttribute('aria-expanded', open ? 'true' : 'false');
+      };
+
+      navMenuToggle.addEventListener('click', () => {
+        setMenuOpen(!navMenu.classList.contains('is-open'));
+      });
+
+      navMenu.addEventListener('click', (event) => {
+        if (event.target instanceof Element && event.target.closest('.nav-link')) {
+          setMenuOpen(false);
+        }
+      });
+
+      document.addEventListener('keydown', (event) => {
+        if (event.key === 'Escape' && navMenu.isConnected && navMenu.classList.contains('is-open')) {
+          setMenuOpen(false);
+          navMenuToggle.focus();
+        }
+      });
+    }
+
     signOutBtn.addEventListener('click', () => handleSignOut(signOutBtn));
 
     withAppMutation(() => {
