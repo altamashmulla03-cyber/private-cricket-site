@@ -10,14 +10,7 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Anton&family=Kaushan+Script&family=Playfair+Display:ital,wght@0,700;1,700;1,800&family=Plus+Jakarta+Sans:wght@500;600;700;800&display=swap">
   <link rel="stylesheet" href="./style.css">
-  <script>
-    try {
-      var navTs = Number(sessionStorage.getItem('ipl_nav_switch_v1'));
-      if (Number.isFinite(navTs) && Date.now() - navTs < 10000 && !(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches)) {
-        document.documentElement.classList.add('is-nav-pending');
-      }
-    } catch (_err) {}
-  </script>
+  <script>try{var navTs=Number(sessionStorage.getItem('ipl_nav_switch_v1'));if(Number.isFinite(navTs)&&Date.now()-navTs<10000&&!(window.matchMedia&&window.matchMedia('(prefers-reduced-motion: reduce)').matches)){document.documentElement.classList.add('is-nav-pending');}}catch(_err){}</script>
 </head>
 <body data-page="history">
   <main id="app" class="app-shell">

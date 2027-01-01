@@ -196,6 +196,13 @@
       };
     }
 
+    if (parsed.origin === window.location.origin) {
+      return {
+        ok: false,
+        error: 'External stream URL cannot point to this website itself.',
+      };
+    }
+
     const normalized = parsed.href;
     if (normalized.length > 500 || /[\s<>"{}|\\^`]/.test(normalized)) {
       return { ok: false, error: 'Stream URL contains unsupported characters or is too long.' };
@@ -219,7 +226,11 @@
 
     try {
       const parsed = new URL(trimmed);
-      if (parsed.protocol === 'https:' && parsed.hostname) {
+      if (
+        parsed.protocol === 'https:' &&
+        parsed.hostname &&
+        parsed.origin !== window.location.origin
+      ) {
         return {
           kind: 'https',
           embedUrl: parsed.href,
@@ -1249,12 +1260,13 @@
       );
 
       const jsStreamBlocked = !parseStreamInput('javascript:alert(1)').ok;
+      const sameOriginBlocked = !parseStreamInput(`${window.location.origin}/admin.html`).ok;
       const httpMapBlocked = !normalizeSafeHttpsUrl('http://insecure.example/map', 'Map').ok;
       addResult(
         'XSS & Non-HTTPS Link Validation',
-        jsStreamBlocked && httpMapBlocked ? 'pass' : 'fail',
-        jsStreamBlocked && httpMapBlocked
-          ? 'Rejected javascript: stream URI and plain http:// link'
+        jsStreamBlocked && sameOriginBlocked && httpMapBlocked ? 'pass' : 'fail',
+        jsStreamBlocked && sameOriginBlocked && httpMapBlocked
+          ? 'Rejected javascript:, same-origin stream, and plain http:// links'
           : 'URL validation check failed'
       );
 
