@@ -5,13 +5,16 @@
   const INTRO_SESSION_KEY = 'ipl_intro_played_v1';
   const NAV_SWITCH_KEY = 'ipl_nav_switch_v1';
   const CURTAIN_ID = 'ipl-transition-curtain';
+  const NAV_PENDING_CLASS = 'is-nav-pending';
   const APP_ROUTE_RE =
     /\/(index\.html|schedule\.html|highlights\.html|scorer\.html|admin\.html|history\.html)?$/i;
   const AUTH_SHELL_SELECTOR = '#member-view, #highlights-view, #scorer-view';
 
   let curtainTimer = null;
+  let holdFailSafeTimer = null;
   let introTimer = null;
   let isNavigating = false;
+  let hasHoldCurtain = false;
   const pulseTimers = new WeakMap();
 
   function prefersReducedMotion() {
@@ -20,7 +23,21 @@
     );
   }
 
+  function clearNavPending() {
+    document.documentElement.classList.remove(NAV_PENDING_CLASS);
+  }
+
+  function clearHoldFailSafe() {
+    if (holdFailSafeTimer) {
+      window.clearTimeout(holdFailSafeTimer);
+      holdFailSafeTimer = null;
+    }
+  }
+
   function removeCurtain() {
+    clearNavPending();
+    clearHoldFailSafe();
+    hasHoldCurtain = false;
     if (curtainTimer) {
       window.clearTimeout(curtainTimer);
       curtainTimer = null;
@@ -31,10 +48,7 @@
     }
   }
 
-  function showCurtain(mode, durationMs) {
-    if (prefersReducedMotion() || !document.body) return null;
-    removeCurtain();
-
+  function createCurtainElement(mode) {
     const overlay = document.createElement('div');
     overlay.id = CURTAIN_ID;
     overlay.className = `ipl-page-curtain ipl-page-curtain--${mode}`;
@@ -49,12 +63,32 @@
 
     crestWrap.appendChild(crestImg);
     overlay.appendChild(crestWrap);
-    document.body.appendChild(overlay);
+    return overlay;
+  }
+
+  function showCurtain(mode, durationMs) {
+    if (prefersReducedMotion() || !document.body) return null;
+
+    if (curtainTimer) {
+      window.clearTimeout(curtainTimer);
+      curtainTimer = null;
+    }
+
+    let overlay = document.getElementById(CURTAIN_ID);
+    if (overlay) {
+      overlay.className = `ipl-page-curtain ipl-page-curtain--${mode}`;
+    } else {
+      overlay = createCurtainElement(mode);
+      document.body.appendChild(overlay);
+    }
 
     if (mode === 'enter') {
+      clearHoldFailSafe();
+      hasHoldCurtain = false;
+      clearNavPending();
       curtainTimer = window.setTimeout(() => {
         removeCurtain();
-      }, durationMs || 900);
+      }, durationMs || 880);
     }
 
     return overlay;
@@ -72,10 +106,42 @@
     }
   }
 
+  function releaseCurtain() {
+    const existing = document.getElementById(CURTAIN_ID);
+    const wasHeld = hasHoldCurtain || Boolean(existing);
+    clearNavPending();
+    clearHoldFailSafe();
+    hasHoldCurtain = false;
+
+    if (!wasHeld) return;
+    if (prefersReducedMotion()) {
+      removeCurtain();
+      return;
+    }
+    showCurtain('enter', 620);
+  }
+
+  function initPendingNavCurtain() {
+    const pendingFromHead = document.documentElement.classList.contains(NAV_PENDING_CLASS);
+    const isNavSwitch = consumeNavSwitch();
+    if (!pendingFromHead && !isNavSwitch) return;
+
+    if (prefersReducedMotion()) {
+      clearNavPending();
+      return;
+    }
+
+    hasHoldCurtain = true;
+    showCurtain('hold');
+    holdFailSafeTimer = window.setTimeout(() => {
+      releaseCurtain();
+    }, 4500);
+  }
+
   function playArrival(rootEl, { fromSkeleton = false } = {}) {
     if (!rootEl) return false;
 
-    const isNavSwitch = consumeNavSwitch();
+    const isNavSwitch = hasHoldCurtain || consumeNavSwitch();
     if (prefersReducedMotion()) {
       removeCurtain();
       return false;
@@ -91,8 +157,10 @@
       isFreshSession = false;
     }
 
-    if (isNavSwitch || isFreshSession) {
-      showCurtain('enter', 880);
+    if (isNavSwitch) {
+      showCurtain('enter', 860);
+    } else {
+      clearNavPending();
     }
 
     if (isNavSwitch || isFreshSession || fromSkeleton) {
@@ -229,10 +297,10 @@
       window.sessionStorage.setItem(NAV_SWITCH_KEY, String(Date.now()));
     } catch (_err) {}
 
-    showCurtain('exit', 440);
+    showCurtain('exit', 360);
     window.setTimeout(() => {
       window.location.assign(targetUrl.href);
-    }, 410);
+    }, 380);
   });
 
   window.addEventListener('pageshow', () => {
@@ -240,10 +308,13 @@
     removeCurtain();
   });
 
+  initPendingNavCurtain();
+
   window.ViewerTracker = Object.freeze({ start });
   window.IntroEffects = Object.freeze({
     playOnce,
     playArrival,
+    releaseCurtain,
     pulseElement,
     buildInlineSkeleton,
   });

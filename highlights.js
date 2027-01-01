@@ -203,6 +203,10 @@
       stopViewerTracker();
       stopViewerTracker = null;
     }
+
+    if (window.IntroEffects && typeof window.IntroEffects.releaseCurtain === 'function') {
+      window.IntroEffects.releaseCurtain();
+    }
     unmountAddClipCard();
     if (!highlightsRefs) return;
     withAppMutation(() => {
@@ -323,6 +327,13 @@
       if (name !== 'highlights') {
         currentRole = null;
         unmountHighlightsView();
+        if (
+          name !== 'loading' &&
+          window.IntroEffects &&
+          typeof window.IntroEffects.releaseCurtain === 'function'
+        ) {
+          window.IntroEffects.releaseCurtain();
+        }
       }
     });
   }
@@ -384,6 +395,10 @@
     if (stopViewerTracker) {
       stopViewerTracker();
       stopViewerTracker = null;
+    }
+
+    if (window.IntroEffects && typeof window.IntroEffects.releaseCurtain === 'function') {
+      window.IntroEffects.releaseCurtain();
     }
 
     if (tamperObserver) {

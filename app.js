@@ -2331,8 +2331,15 @@
       if (name !== 'member') {
         currentRole = null;
         stopTrackingAndTimers();
-    teardownRealtime();
+        teardownRealtime();
         unmountMemberView();
+        if (
+          name !== 'loading' &&
+          window.IntroEffects &&
+          typeof window.IntroEffects.releaseCurtain === 'function'
+        ) {
+          window.IntroEffects.releaseCurtain();
+        }
       }
     });
   }
@@ -2410,6 +2417,9 @@
 
     stopTrackingAndTimers();
     teardownRealtime();
+    if (window.IntroEffects && typeof window.IntroEffects.releaseCurtain === 'function') {
+      window.IntroEffects.releaseCurtain();
+    }
 
     try {
       supabaseClient.auth.signOut({ scope: 'local' }).catch(() => {});

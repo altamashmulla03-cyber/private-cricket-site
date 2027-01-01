@@ -502,12 +502,19 @@
       if (name !== 'scorer') {
         currentRole = null;
         if (stopViewerTracker) {
-      stopViewerTracker();
-      stopViewerTracker = null;
-    }
+          stopViewerTracker();
+          stopViewerTracker = null;
+        }
 
-    teardownRealtime();
+        teardownRealtime();
         unmountScorerView();
+        if (
+          name !== 'loading' &&
+          window.IntroEffects &&
+          typeof window.IntroEffects.releaseCurtain === 'function'
+        ) {
+          window.IntroEffects.releaseCurtain();
+        }
       }
     });
   }
@@ -577,6 +584,9 @@
     }
 
     teardownRealtime();
+    if (window.IntroEffects && typeof window.IntroEffects.releaseCurtain === 'function') {
+      window.IntroEffects.releaseCurtain();
+    }
 
     try {
       supabaseClient.auth.signOut({ scope: 'local' }).catch(() => {});

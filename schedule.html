@@ -7,6 +7,14 @@
   <link rel="icon" href="data:,">
   <title>Schedule &amp; Tournament Info · ISHRAE Premier League 2K26-27</title>
   <link rel="stylesheet" href="./style.css">
+  <script>
+    try {
+      var navTs = Number(sessionStorage.getItem('ipl_nav_switch_v1'));
+      if (Number.isFinite(navTs) && Date.now() - navTs < 10000 && !(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches)) {
+        document.documentElement.classList.add('is-nav-pending');
+      }
+    } catch (_err) {}
+  </script>
 </head>
 <body data-page="schedule">
   <main id="app" class="app-shell">
@@ -86,10 +94,7 @@
     <section id="auth-view" class="center-screen auth-backdrop" hidden>
       <div class="card auth-card">
         <div class="brand-mark" aria-hidden="true">
-          <svg viewBox="0 0 32 32" width="28" height="28" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-            <path d="M10 26V8m6 18V8m6 18V8M8 8h16" />
-            <circle cx="24" cy="23" r="3" fill="currentColor" stroke="none" />
-          </svg>
+          <img src="./assets/logo-ipl.png" alt="" class="brand-crest-img">
         </div>
         <h1>Schedule &amp; Info</h1>
         <p class="subtitle">Sign in with your Google account to view the tournament fixture and rules.</p>
@@ -547,9 +552,9 @@
     </template>
   </main>
 
+  <script src="./ping.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.121.0"></script>
   <script src="./config.js"></script>
-  <script src="./ping.js"></script>
   <script src="./app.js"></script>
 </body>
 </html>
