@@ -2324,6 +2324,10 @@ h2 {
     grid-template-columns: 1.2fr 1fr 1fr 1.2fr;
     align-items: start;
   }
+
+  .footer-inner--four:has(> #footer-social-col.is-stage-hidden) {
+    grid-template-columns: 1.3fr 1fr 1.1fr;
+  }
 }
 
 @media (min-width: 760px) {
