@@ -315,6 +315,7 @@
     const saveSetupBtn = fragment.getElementById('save-setup-btn');
 
     const createMatchForm = fragment.getElementById('create-match-form');
+    const newSlotPresetSelect = fragment.getElementById('new-slot-preset');
     const newMatchTitleInput = fragment.getElementById('new-match-title');
     const newBattingTeamInput = fragment.getElementById('new-batting-team');
     const newTargetInput = fragment.getElementById('new-target');
@@ -337,6 +338,14 @@
 
     scorerRoleEl.textContent = roleText;
     scorerEmailEl.textContent = emailText;
+
+    if (window.TOURNAMENT_SCHEDULE && newSlotPresetSelect) {
+      window.TOURNAMENT_SCHEDULE.wireMatchSlotPreset(
+        newSlotPresetSelect,
+        newMatchTitleInput,
+        newBattingTeamInput
+      );
+    }
 
     scoreActionButtons.forEach((btn) => {
       btn.addEventListener('click', () => handleScoreAction(btn));
@@ -927,6 +936,7 @@
       }
 
       scorerRefs.createMatchForm.reset();
+      delete scorerRefs.newBattingTeamInput.dataset.fromPreset;
       scorerRefs.createMatchDetails.open = false;
       renderMatch(data);
       setStatus(`Created Match #${data.id}`);

@@ -117,6 +117,7 @@
 
               <nav id="nav-menu" class="main-nav" aria-label="Main Menu">
                 <a href="./index.html" class="nav-link">Live Hub</a>
+                <a href="./index.html#schedule-card" class="nav-link">Schedule</a>
                 <a href="./index.html#tournament-card" class="nav-link">Event Info</a>
                 <a href="./highlights.html" class="nav-link">Highlights</a>
                 <a href="./scorer.html" class="nav-link nav-link--active">Scorer</a>
@@ -134,11 +135,14 @@
             <div class="hero-inner">
               <span class="hero-kicker">ISHRAE Premier League 2K26-27 · Officials</span>
               <h1 class="hero-title">Ball-by-Ball <span class="hero-accent">Scorer</span></h1>
-              <p class="hero-subtitle">Tap runs, extras, wickets, and innings updates live.</p>
+              <p class="hero-subtitle">30-minute matches · 1-minute changeover · Compulsory lunch 11:35 AM–12:35 PM · Target finish before 7:00 PM.</p>
             </div>
           </div>
 
           <div class="container scorer-stack">
+            <div class="scorer-timing-banner">
+              <strong>Timing reminder:</strong> 33 matches across 2 turfs with 1-minute changeovers. Keep teams and scorers ready before each slot; decide tied knockout matches by Super Over.
+            </div>
             <!-- Current Scoreboard Summary -->
             <article class="card scoreboard-card" aria-live="polite">
               <div class="card-header">
@@ -232,8 +236,13 @@
 
                 <form id="create-match-form" class="setup-form" novalidate>
                   <label class="field">
+                    <span class="field-label">Fixture slot (optional preset · 33-match schedule)</span>
+                    <select id="new-slot-preset" class="input"></select>
+                  </label>
+
+                  <label class="field">
                     <span class="field-label">Match title</span>
-                    <input id="new-match-title" class="input" type="text" maxlength="100" autocomplete="off" placeholder="e.g. Sunday Morning T20">
+                    <input id="new-match-title" class="input" type="text" maxlength="100" autocomplete="off" placeholder="e.g. Match 1 · Turf 1 (8:30–9:00 AM): T1 vs T2">
                   </label>
 
                   <div class="form-grid">
@@ -275,6 +284,7 @@
                 <p class="footer-heading">Main Menu</p>
                 <div class="footer-links">
                   <a href="./index.html">Live Hub</a>
+                  <a href="./index.html#schedule-card">Schedule</a>
                   <a href="./index.html#tournament-card">Event Info</a>
                   <a href="./highlights.html">Highlights</a>
                   <a href="./privacy.html">Privacy Policy</a>
@@ -283,7 +293,7 @@
 
               <div>
                 <p class="footer-heading">Venue &amp; Schedule</p>
-                <p class="footer-copy">Tue, 26 Jan 2027 · 7 AM – 9 PM<br>Vasantdada Patil College of Engineering</p>
+                <p class="footer-copy">Tue, 26 Jan 2027 · 8:30 AM – 7:00 PM<br>Vasantdada Patil College of Engineering</p>
               </div>
             </div>
           </footer>
@@ -316,6 +326,7 @@
 
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.121.0"></script>
   <script src="./config.js"></script>
+  <script src="./schedule.js"></script>
   <script src="./scorer.js"></script>
 </body>
 </html>

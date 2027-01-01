@@ -3,6 +3,28 @@
 
   const MATCH_COLUMNS =
     'id, title, stream_video_id, batting_team, runs, wickets, legal_balls, target';
+  const SITE_SETTINGS_COLUMNS =
+    'id, event_kicker, event_title, event_subtitle, event_date, event_time, prize_pool, entry_fee_text, venue_name, venue_address, map_url, registration_url, footer_note, organizers, social_links, contact_items';
+  const DEFAULT_SITE_SETTINGS = Object.freeze({
+    id: 1,
+    event_kicker: 'Organised by ISHRAE AIKTC · Powered by ISHRAE Mumbai Chapter',
+    event_title: 'ISHRAE Premier League 2K26-27',
+    event_subtitle:
+      'Underarm Cricket · Chillers & Sixers Edition — live stream, real-time scoreboard, and match highlights.',
+    event_date: 'Tue, 26 Jan 2027',
+    event_time: '8:30 AM – 7:00 PM',
+    prize_pool: '₹20,000',
+    entry_fee_text: '₹200 / ₹500',
+    venue_name: 'Vasantdada Patil College of Engineering',
+    venue_address: '',
+    map_url:
+      'https://www.google.com/maps/search/?api=1&query=Vasantdada+Patil+College+of+Engineering',
+    registration_url: '',
+    footer_note: 'Chillers & Sixers Edition 2K26-27 · ISHRAE AIKTC × ISHRAE Mumbai Chapter.',
+    organizers: [],
+    social_links: [],
+    contact_items: [],
+  });
   const YOUTUBE_ID_RE = /^[A-Za-z0-9_-]{11}$/;
   const ALLOWED_YT_HOSTS = new Set([
     'youtube.com',
@@ -20,6 +42,7 @@
   const errorView = document.getElementById('error-view');
   const memberTpl = document.getElementById('member-tpl');
   const adminHubTpl = document.getElementById('admin-hub-tpl');
+  const adminSiteTpl = document.getElementById('admin-site-tpl');
 
   const staticViews = {
     loading: loadingView,
@@ -44,13 +67,16 @@
   let lastVerifiedToken = null;
   let initialAuthHandled = false;
   let latestMatch = null;
+  let latestSiteSettings = null;
   let matchChannel = null;
   let isSavingAdmin = false;
+  let isSavingSite = false;
   let isLockedDown = false;
   let isAppUpdating = false;
 
   let memberRefs = null;
   let adminHubRefs = null;
+  let adminSiteRefs = null;
   let tamperObserver = null;
 
   function withAppMutation(fn) {
@@ -178,12 +204,141 @@
     return null;
   }
 
-  function unmountAdminHub() {
-    if (!adminHubRefs) return;
-    withAppMutation(() => {
-      adminHubRefs.card.remove();
+  function normalizeSafeHttpsUrl(raw, label) {
+    const trimmed = String(raw || '').trim();
+    if (!trimmed) return { ok: true, value: null };
+
+    let parsed;
+    try {
+      parsed = new URL(trimmed);
+    } catch (_err) {
+      return { ok: false, error: `${label} must be a valid https:// URL.` };
+    }
+
+    if (parsed.protocol !== 'https:' || !parsed.hostname) {
+      return { ok: false, error: `${label} must start with https://.` };
+    }
+
+    const href = parsed.href;
+    if (href.length > 500 || /[\s<>"{}|\\^`]/.test(href)) {
+      return { ok: false, error: `${label} is too long or contains invalid characters.` };
+    }
+
+    return { ok: true, value: href };
+  }
+
+  function buildContactHref(rawValue) {
+    const trimmed = String(rawValue || '').trim();
+    if (!trimmed) return null;
+    if (/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(trimmed)) {
+      return `mailto:${trimmed}`;
+    }
+    if (/^[+]?[\d\s()-]{7,20}$/.test(trimmed)) {
+      return `tel:${trimmed.replace(/[\s()-]/g, '')}`;
+    }
+    if (/^https:\/\//i.test(trimmed)) {
+      const check = normalizeSafeHttpsUrl(trimmed, 'Contact URL');
+      return check.ok ? check.value : null;
+    }
+    return null;
+  }
+
+  function initialsForName(name) {
+    const parts = String(name || '')
+      .trim()
+      .split(/\s+/)
+      .filter(Boolean);
+    if (parts.length === 0) return 'PL';
+    if (parts.length === 1) return parts[0].slice(0, 2).toUpperCase();
+    return `${parts[0][0]}${parts[1][0]}`.toUpperCase();
+  }
+
+  function setLabelValueLine(el, pairs) {
+    const nodes = [];
+    pairs.forEach(([label, value, boldLabel = true], idx) => {
+      if (idx > 0) nodes.push(document.createTextNode(' · '));
+      if (label) {
+        if (boldLabel) {
+          const strong = document.createElement('strong');
+          strong.textContent = label;
+          nodes.push(strong);
+        } else {
+          nodes.push(document.createTextNode(label));
+        }
+        nodes.push(document.createTextNode(' '));
+      }
+      nodes.push(document.createTextNode(value));
     });
-    adminHubRefs = null;
+    el.replaceChildren(...nodes);
+  }
+
+  function appendAdminListRow(container, fields, values = {}) {
+    const row = document.createElement('div');
+    row.className =
+      fields.length === 2 ? 'admin-item-row admin-item-row--two' : 'admin-item-row';
+
+    fields.forEach(({ key, label, placeholder, type = 'text', maxLength = 140 }) => {
+      const fieldWrap = document.createElement('label');
+      fieldWrap.className = 'field';
+      const span = document.createElement('span');
+      span.className = 'field-label';
+      span.textContent = label;
+      const input = document.createElement('input');
+      input.className = 'input';
+      input.type = type;
+      input.maxLength = maxLength;
+      input.autocomplete = 'off';
+      input.placeholder = placeholder || '';
+      input.dataset.fieldKey = key;
+      input.value = typeof values[key] === 'string' ? values[key] : '';
+      fieldWrap.append(span, input);
+      row.appendChild(fieldWrap);
+    });
+
+    const removeBtn = document.createElement('button');
+    removeBtn.type = 'button';
+    removeBtn.className = 'btn btn-danger-outline btn-compact';
+    removeBtn.textContent = 'Remove';
+    removeBtn.addEventListener('click', () => {
+      withAppMutation(() => row.remove());
+    });
+    row.appendChild(removeBtn);
+
+    withAppMutation(() => {
+      container.appendChild(row);
+    });
+  }
+
+  function readAdminListRows(container) {
+    if (!container) return [];
+    const rows = Array.from(container.querySelectorAll('.admin-item-row'));
+    return rows
+      .map((row) => {
+        const entry = {};
+        let hasText = false;
+        row.querySelectorAll('[data-field-key]').forEach((input) => {
+          const val = String(input.value || '').trim();
+          entry[input.dataset.fieldKey] = val;
+          if (val) hasText = true;
+        });
+        return hasText ? entry : null;
+      })
+      .filter(Boolean);
+  }
+
+  function unmountAdminHub() {
+    if (adminHubRefs) {
+      withAppMutation(() => {
+        adminHubRefs.card.remove();
+      });
+      adminHubRefs = null;
+    }
+    if (adminSiteRefs) {
+      withAppMutation(() => {
+        adminSiteRefs.card.remove();
+      });
+      adminSiteRefs = null;
+    }
   }
 
   function mountAdminHub() {
@@ -194,6 +349,7 @@
     const form = fragment.getElementById('admin-hub-form');
     const errorEl = fragment.getElementById('admin-hub-error');
     const statusEl = fragment.getElementById('admin-hub-status');
+    const slotPresetSelect = fragment.getElementById('admin-slot-preset');
     const matchTitleInput = fragment.getElementById('admin-match-title');
     const streamUrlInput = fragment.getElementById('admin-stream-url');
     const battingTeamInput = fragment.getElementById('admin-batting-team');
@@ -205,11 +361,20 @@
     const saveBtn = fragment.getElementById('admin-save-btn');
     const newMatchBtn = fragment.getElementById('admin-new-match-btn');
     const clearStreamBtn = fragment.getElementById('admin-clear-stream-btn');
+    const deleteMatchBtn = fragment.getElementById('admin-delete-match-btn');
 
     const updateOversPreview = () => {
       const val = Number.parseInt(legalBallsInput.value || '0', 10);
       oversPreviewEl.textContent = `(${formatOvers(Number.isFinite(val) ? val : 0)} ov)`;
     };
+
+    if (window.TOURNAMENT_SCHEDULE && slotPresetSelect) {
+      window.TOURNAMENT_SCHEDULE.wireMatchSlotPreset(
+        slotPresetSelect,
+        matchTitleInput,
+        battingTeamInput
+      );
+    }
 
     legalBallsInput.addEventListener('input', updateOversPreview);
     form.addEventListener('submit', (e) => {
@@ -218,6 +383,7 @@
     });
     newMatchBtn.addEventListener('click', () => saveAdminMatch({ createNew: true }));
     clearStreamBtn.addEventListener('click', clearAdminStream);
+    deleteMatchBtn.addEventListener('click', deleteAdminMatch);
 
     withAppMutation(() => {
       memberRefs.grid.appendChild(fragment);
@@ -228,6 +394,7 @@
       form,
       errorEl,
       statusEl,
+      slotPresetSelect,
       matchTitleInput,
       streamUrlInput,
       battingTeamInput,
@@ -239,8 +406,130 @@
       saveBtn,
       newMatchBtn,
       clearStreamBtn,
+      deleteMatchBtn,
       updateOversPreview,
     };
+
+    if (adminSiteTpl && !adminSiteRefs) {
+      const siteFrag = adminSiteTpl.content.cloneNode(true);
+      const siteCard = siteFrag.getElementById('admin-site-card');
+      const siteForm = siteFrag.getElementById('admin-site-form');
+      const siteErrorEl = siteFrag.getElementById('admin-site-error');
+      const siteStatusEl = siteFrag.getElementById('admin-site-status');
+
+      const eventTitleInput = siteFrag.getElementById('site-event-title');
+      const eventKickerInput = siteFrag.getElementById('site-event-kicker');
+      const eventSubtitleInput = siteFrag.getElementById('site-event-subtitle');
+      const eventDateInput = siteFrag.getElementById('site-event-date');
+      const eventTimeInput = siteFrag.getElementById('site-event-time');
+      const prizePoolInput = siteFrag.getElementById('site-prize-pool');
+      const entryFeeInput = siteFrag.getElementById('site-entry-fee');
+      const registrationUrlInput = siteFrag.getElementById('site-registration-url');
+      const footerNoteInput = siteFrag.getElementById('site-footer-note');
+      const venueNameInput = siteFrag.getElementById('site-venue-name');
+      const venueAddressInput = siteFrag.getElementById('site-venue-address');
+      const mapUrlInput = siteFrag.getElementById('site-map-url');
+
+      const organizersListEl = siteFrag.getElementById('site-organizers-list');
+      const addOrganizerBtn = siteFrag.getElementById('add-organizer-btn');
+      const socialsListEl = siteFrag.getElementById('site-socials-list');
+      const addSocialBtn = siteFrag.getElementById('add-social-btn');
+      const contactsListEl = siteFrag.getElementById('site-contacts-list');
+      const addContactBtn = siteFrag.getElementById('add-contact-btn');
+      const siteSaveBtn = siteFrag.getElementById('site-save-btn');
+
+      const organizerFields = [
+        { key: 'name', label: 'Full Name', placeholder: 'e.g. Prof. S. Khan', maxLength: 80 },
+        { key: 'role', label: 'Role / Title', placeholder: 'e.g. Sports In-Charge', maxLength: 80 },
+        { key: 'photo_url', label: 'Photo URL (https:// optional)', placeholder: 'https://...', type: 'url', maxLength: 400 },
+      ];
+      const socialFields = [
+        { key: 'label', label: 'Platform Label', placeholder: 'e.g. WhatsApp, Instagram', maxLength: 50 },
+        { key: 'url', label: 'Link URL (https://)', placeholder: 'https://...', type: 'url', maxLength: 400 },
+      ];
+      const contactFields = [
+        { key: 'label', label: 'Label', placeholder: 'e.g. Email, Phone, Desk', maxLength: 40 },
+        { key: 'value', label: 'Value', placeholder: 'name@example.com or number', maxLength: 140 },
+      ];
+
+      addOrganizerBtn.addEventListener('click', () => {
+        if (organizersListEl.children.length >= 30) {
+          showAdminSiteError('Maximum 30 organizer entries allowed.');
+          return;
+        }
+        if (adminSiteRefs) adminSiteRefs.isDirty = true;
+        appendAdminListRow(organizersListEl, organizerFields);
+      });
+
+      addSocialBtn.addEventListener('click', () => {
+        if (socialsListEl.children.length >= 15) {
+          showAdminSiteError('Maximum 15 social links allowed.');
+          return;
+        }
+        if (adminSiteRefs) adminSiteRefs.isDirty = true;
+        appendAdminListRow(socialsListEl, socialFields);
+      });
+
+      addContactBtn.addEventListener('click', () => {
+        if (contactsListEl.children.length >= 15) {
+          showAdminSiteError('Maximum 15 contact entries allowed.');
+          return;
+        }
+        if (adminSiteRefs) adminSiteRefs.isDirty = true;
+        appendAdminListRow(contactsListEl, contactFields);
+      });
+
+      siteForm.addEventListener('input', () => {
+        if (adminSiteRefs) adminSiteRefs.isDirty = true;
+      });
+      siteForm.addEventListener('click', (event) => {
+        if (
+          adminSiteRefs &&
+          event.target instanceof Element &&
+          event.target.closest('.btn-danger-outline')
+        ) {
+          adminSiteRefs.isDirty = true;
+        }
+      });
+
+      siteForm.addEventListener('submit', (e) => {
+        e.preventDefault();
+        saveSiteSettings();
+      });
+
+      withAppMutation(() => {
+        memberRefs.grid.appendChild(siteFrag);
+      });
+
+      adminSiteRefs = {
+        card: siteCard,
+        form: siteForm,
+        errorEl: siteErrorEl,
+        statusEl: siteStatusEl,
+        eventTitleInput,
+        eventKickerInput,
+        eventSubtitleInput,
+        eventDateInput,
+        eventTimeInput,
+        prizePoolInput,
+        entryFeeInput,
+        registrationUrlInput,
+        footerNoteInput,
+        venueNameInput,
+        venueAddressInput,
+        mapUrlInput,
+        organizersListEl,
+        socialsListEl,
+        contactsListEl,
+        saveBtn: siteSaveBtn,
+        organizerFields,
+        socialFields,
+        contactFields,
+        isDirty: false,
+      };
+
+      syncAdminSiteInputs(latestSiteSettings || DEFAULT_SITE_SETTINGS, { rebuildLists: true });
+    }
   }
 
   function unmountMemberView() {
@@ -288,6 +577,34 @@
     const statOversEl = fragment.getElementById('stat-overs');
     const statTargetEl = fragment.getElementById('stat-target');
 
+    const heroKickerEl = fragment.getElementById('hero-kicker');
+    const heroTitleEl = fragment.getElementById('hero-title');
+    const heroSubtitleEl = fragment.getElementById('hero-subtitle');
+    const heroDateChipEl = fragment.getElementById('hero-date-chip');
+    const heroTimeChipEl = fragment.getElementById('hero-time-chip');
+    const heroVenueChipEl = fragment.getElementById('hero-venue-chip');
+    const heroPrizeChipEl = fragment.getElementById('hero-prize-chip');
+    const heroRegisterLinkEl = fragment.getElementById('hero-register-link');
+
+    const infoPrizePoolEl = fragment.getElementById('info-prize-pool');
+    const infoEntryFeeEl = fragment.getElementById('info-entry-fee');
+    const infoDateTimeEl = fragment.getElementById('info-date-time');
+    const infoVenueLineEl = fragment.getElementById('info-venue-line');
+    const infoOrganizersLineEl = fragment.getElementById('info-organizers-line');
+    const infoRegisterWrapEl = fragment.getElementById('info-register-wrap');
+    const infoRegisterLinkEl = fragment.getElementById('info-register-link');
+
+    const organizersSectionEl = fragment.getElementById('organizers-section');
+    const organizersEmptyHintEl = fragment.getElementById('organizers-empty-hint');
+    const organizersGridEl = fragment.getElementById('organizers-grid');
+    const footerNoteEl = fragment.getElementById('footer-note');
+    const footerSocialColEl = fragment.getElementById('footer-social-col');
+    const footerSocialListEl = fragment.getElementById('footer-social-list');
+    const footerContactListEl = fragment.getElementById('footer-contact-list');
+    const footerVenueLineEl = fragment.getElementById('footer-venue-line');
+    const footerOpenMapsLinkEl = fragment.getElementById('footer-open-maps-link');
+    const footerMapIframeEl = fragment.getElementById('footer-map-iframe');
+
     memberRoleEl.textContent = roleText;
     memberEmailEl.textContent = emailText;
 
@@ -324,6 +641,37 @@
 
     signOutBtn.addEventListener('click', () => handleSignOut(signOutBtn));
 
+    const scheduleFilterBtns = Array.from(
+      fragment.querySelectorAll('[data-schedule-filter]')
+    );
+    const scheduleStages = Array.from(
+      fragment.querySelectorAll('[data-schedule-stage]')
+    );
+    if (scheduleFilterBtns.length > 0 && scheduleStages.length > 0) {
+      scheduleFilterBtns.forEach((btn) => {
+        btn.addEventListener('click', () => {
+          const target = btn.dataset.scheduleFilter || 'all';
+          scheduleFilterBtns.forEach((b) => {
+            const active = b === btn;
+            b.classList.toggle('is-active', active);
+            b.setAttribute('aria-pressed', active ? 'true' : 'false');
+          });
+          scheduleStages.forEach((stageEl) => {
+            const list = (
+              stageEl.dataset.scheduleStages ||
+              stageEl.dataset.scheduleStage ||
+              ''
+            )
+              .split(',')
+              .map((s) => s.trim())
+              .filter(Boolean);
+            const visible = target === 'all' || list.includes(target);
+            stageEl.classList.toggle('is-stage-hidden', !visible);
+          });
+        });
+      });
+    }
+
     withAppMutation(() => {
       appEl.appendChild(fragment);
     });
@@ -352,7 +700,34 @@
       statWicketsEl,
       statOversEl,
       statTargetEl,
+      heroKickerEl,
+      heroTitleEl,
+      heroSubtitleEl,
+      heroDateChipEl,
+      heroTimeChipEl,
+      heroVenueChipEl,
+      heroPrizeChipEl,
+      heroRegisterLinkEl,
+      infoPrizePoolEl,
+      infoEntryFeeEl,
+      infoDateTimeEl,
+      infoVenueLineEl,
+      infoOrganizersLineEl,
+      infoRegisterWrapEl,
+      infoRegisterLinkEl,
+      organizersSectionEl,
+      organizersEmptyHintEl,
+      organizersGridEl,
+      footerNoteEl,
+      footerSocialColEl,
+      footerSocialListEl,
+      footerContactListEl,
+      footerVenueLineEl,
+      footerOpenMapsLinkEl,
+      footerMapIframeEl,
     };
+
+    renderSiteSettings(latestSiteSettings || DEFAULT_SITE_SETTINGS);
 
     if (roleText === 'admin') {
       mountAdminHub();
@@ -404,6 +779,249 @@
         adminHubRefs.statusEl.hidden = false;
       }
     });
+  }
+
+  function showAdminSiteError(message) {
+    if (!adminSiteRefs) return;
+    withAppMutation(() => {
+      if (!message) {
+        adminSiteRefs.errorEl.textContent = '';
+        adminSiteRefs.errorEl.hidden = true;
+      } else {
+        adminSiteRefs.errorEl.textContent = message;
+        adminSiteRefs.errorEl.hidden = false;
+      }
+    });
+  }
+
+  function setAdminSiteStatus(message) {
+    if (!adminSiteRefs) return;
+    withAppMutation(() => {
+      if (!message) {
+        adminSiteRefs.statusEl.textContent = '';
+        adminSiteRefs.statusEl.hidden = true;
+      } else {
+        adminSiteRefs.statusEl.textContent = message;
+        adminSiteRefs.statusEl.hidden = false;
+      }
+    });
+  }
+
+  function syncAdminSiteInputs(settings, { rebuildLists = false } = {}) {
+    if (currentRole !== 'admin' || !adminSiteRefs) return;
+    const s = { ...DEFAULT_SITE_SETTINGS, ...(settings || {}) };
+    const active = document.activeElement;
+
+    withAppMutation(() => {
+      const bindValue = (input, val) => {
+        if (active !== input) input.value = val || '';
+      };
+
+      bindValue(adminSiteRefs.eventTitleInput, s.event_title);
+      bindValue(adminSiteRefs.eventKickerInput, s.event_kicker);
+      bindValue(adminSiteRefs.eventSubtitleInput, s.event_subtitle);
+      bindValue(adminSiteRefs.eventDateInput, s.event_date);
+      bindValue(adminSiteRefs.eventTimeInput, s.event_time);
+      bindValue(adminSiteRefs.prizePoolInput, s.prize_pool);
+      bindValue(adminSiteRefs.entryFeeInput, s.entry_fee_text);
+      bindValue(adminSiteRefs.registrationUrlInput, s.registration_url);
+      bindValue(adminSiteRefs.footerNoteInput, s.footer_note);
+      bindValue(adminSiteRefs.venueNameInput, s.venue_name);
+      bindValue(adminSiteRefs.venueAddressInput, s.venue_address);
+      bindValue(adminSiteRefs.mapUrlInput, s.map_url);
+
+      if (rebuildLists || !adminSiteRefs.isDirty) {
+        adminSiteRefs.organizersListEl.replaceChildren();
+        const orgs = Array.isArray(s.organizers) ? s.organizers : [];
+        orgs.forEach((item) =>
+          appendAdminListRow(adminSiteRefs.organizersListEl, adminSiteRefs.organizerFields, item)
+        );
+
+        adminSiteRefs.socialsListEl.replaceChildren();
+        const socials = Array.isArray(s.social_links) ? s.social_links : [];
+        socials.forEach((item) =>
+          appendAdminListRow(adminSiteRefs.socialsListEl, adminSiteRefs.socialFields, item)
+        );
+
+        adminSiteRefs.contactsListEl.replaceChildren();
+        const contacts = Array.isArray(s.contact_items) ? s.contact_items : [];
+        contacts.forEach((item) =>
+          appendAdminListRow(adminSiteRefs.contactsListEl, adminSiteRefs.contactFields, item)
+        );
+      }
+
+      adminSiteRefs.saveBtn.disabled = isSavingSite;
+    });
+  }
+
+  function renderSiteSettings(settings) {
+    const merged = { ...DEFAULT_SITE_SETTINGS, ...(settings || {}) };
+    latestSiteSettings = merged;
+    if (!memberRefs) return;
+
+    const regCheck = normalizeSafeHttpsUrl(merged.registration_url, 'Registration link');
+    const safeRegUrl = regCheck.ok ? regCheck.value : null;
+    const mapCheck = normalizeSafeHttpsUrl(merged.map_url, 'Map link');
+    const venueName = (merged.venue_name || DEFAULT_SITE_SETTINGS.venue_name).trim();
+    const venueAddress = (merged.venue_address || '').trim();
+    const venueFull = venueAddress ? `${venueName}, ${venueAddress}` : venueName;
+    const fallbackMapsUrl = `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(venueFull)}`;
+    const safeOpenMapsUrl = (mapCheck.ok && mapCheck.value) || fallbackMapsUrl;
+    const embedUrl = `https://maps.google.com/maps?q=${encodeURIComponent(venueFull)}&z=15&output=embed`;
+
+    const organizers = Array.isArray(merged.organizers)
+      ? merged.organizers.filter((o) => o && String(o.name || '').trim())
+      : [];
+    const socialLinks = Array.isArray(merged.social_links)
+      ? merged.social_links.filter((l) => {
+          if (!l || !String(l.label || '').trim()) return false;
+          const res = normalizeSafeHttpsUrl(l.url, 'Social link');
+          return res.ok && Boolean(res.value);
+        })
+      : [];
+    const contacts = Array.isArray(merged.contact_items)
+      ? merged.contact_items.filter((c) => c && String(c.value || '').trim())
+      : [];
+
+    withAppMutation(() => {
+      memberRefs.heroKickerEl.textContent = merged.event_kicker;
+      memberRefs.heroTitleEl.textContent = merged.event_title;
+      memberRefs.heroSubtitleEl.textContent = merged.event_subtitle;
+      memberRefs.heroDateChipEl.textContent = `Date: ${merged.event_date}`;
+      memberRefs.heroTimeChipEl.textContent = `Schedule: ${merged.event_time}`;
+      memberRefs.heroVenueChipEl.textContent = `Venue: ${venueFull}`;
+      memberRefs.heroPrizeChipEl.textContent = `Prize Pool: ${merged.prize_pool}`;
+
+      if (safeRegUrl) {
+        memberRefs.heroRegisterLinkEl.href = safeRegUrl;
+        memberRefs.heroRegisterLinkEl.hidden = false;
+        memberRefs.infoRegisterLinkEl.href = safeRegUrl;
+        memberRefs.infoRegisterWrapEl.classList.remove('is-stage-hidden');
+      } else {
+        memberRefs.heroRegisterLinkEl.removeAttribute('href');
+        memberRefs.heroRegisterLinkEl.hidden = true;
+        memberRefs.infoRegisterLinkEl.removeAttribute('href');
+        memberRefs.infoRegisterWrapEl.classList.add('is-stage-hidden');
+      }
+
+      memberRefs.infoPrizePoolEl.textContent = merged.prize_pool;
+      memberRefs.infoEntryFeeEl.textContent = merged.entry_fee_text;
+      setLabelValueLine(memberRefs.infoDateTimeEl, [
+        ['Date:', merged.event_date],
+        ['Schedule:', `${merged.event_time} (Lunch 11:35 AM–12:35 PM)`],
+      ]);
+      setLabelValueLine(memberRefs.infoVenueLineEl, [
+        ['Venue:', `${venueFull} (2 Turfs · 33 Matches)`],
+      ]);
+      setLabelValueLine(memberRefs.infoOrganizersLineEl, [['Event:', merged.event_kicker]]);
+
+      const showOrganizersBand = organizers.length > 0 || currentRole === 'admin';
+      memberRefs.organizersSectionEl.classList.toggle('is-stage-hidden', !showOrganizersBand);
+      memberRefs.organizersEmptyHintEl.classList.toggle(
+        'is-stage-hidden',
+        !(organizers.length === 0 && currentRole === 'admin')
+      );
+
+      memberRefs.organizersGridEl.replaceChildren();
+      organizers.forEach((person) => {
+        const card = document.createElement('article');
+        card.className = 'organizer-card';
+
+        const avatar = document.createElement('div');
+        avatar.className = 'organizer-avatar';
+        avatar.setAttribute('aria-hidden', 'true');
+        const initials = initialsForName(person.name);
+        const photoCheck = normalizeSafeHttpsUrl(person.photo_url, 'Photo URL');
+        if (photoCheck.ok && photoCheck.value) {
+          const img = document.createElement('img');
+          img.className = 'organizer-photo';
+          img.alt = '';
+          img.loading = 'lazy';
+          img.src = photoCheck.value;
+          img.addEventListener('error', () => {
+            avatar.textContent = initials;
+          });
+          avatar.appendChild(img);
+        } else {
+          avatar.textContent = initials;
+        }
+
+        const meta = document.createElement('div');
+        meta.className = 'organizer-meta';
+        const nameEl = document.createElement('p');
+        nameEl.className = 'organizer-name';
+        nameEl.textContent = String(person.name).trim();
+        meta.appendChild(nameEl);
+
+        if (person.role && String(person.role).trim()) {
+          const roleEl = document.createElement('p');
+          roleEl.className = 'organizer-role';
+          roleEl.textContent = String(person.role).trim();
+          meta.appendChild(roleEl);
+        }
+
+        card.append(avatar, meta);
+        memberRefs.organizersGridEl.appendChild(card);
+      });
+
+      memberRefs.footerNoteEl.textContent = merged.footer_note;
+
+      memberRefs.footerSocialListEl.replaceChildren();
+      socialLinks.forEach((item) => {
+        const linkCheck = normalizeSafeHttpsUrl(item.url, 'Social link');
+        if (!linkCheck.ok || !linkCheck.value) return;
+        const a = document.createElement('a');
+        a.href = linkCheck.value;
+        a.target = '_blank';
+        a.rel = 'noopener noreferrer';
+        a.textContent = String(item.label).trim();
+        memberRefs.footerSocialListEl.appendChild(a);
+      });
+      memberRefs.footerSocialColEl.classList.toggle(
+        'is-stage-hidden',
+        memberRefs.footerSocialListEl.children.length === 0
+      );
+
+      memberRefs.footerContactListEl.replaceChildren();
+      contacts.forEach((item) => {
+        const row = document.createElement('p');
+        row.className = 'footer-contact-row';
+        const labelText = String(item.label || '').trim();
+        const valueText = String(item.value || '').trim();
+        if (labelText) {
+          row.appendChild(document.createTextNode(`${labelText}: `));
+        }
+        const href = buildContactHref(valueText);
+        if (href) {
+          const a = document.createElement('a');
+          a.className = 'footer-contact-link';
+          a.href = href;
+          if (href.startsWith('https://')) {
+            a.target = '_blank';
+            a.rel = 'noopener noreferrer';
+          }
+          a.textContent = valueText;
+          row.appendChild(a);
+        } else {
+          row.appendChild(document.createTextNode(valueText));
+        }
+        memberRefs.footerContactListEl.appendChild(row);
+      });
+
+      memberRefs.footerVenueLineEl.replaceChildren(
+        document.createTextNode(`${merged.event_date} · ${merged.event_time}`),
+        document.createElement('br'),
+        document.createTextNode(venueFull)
+      );
+
+      memberRefs.footerOpenMapsLinkEl.href = safeOpenMapsUrl;
+      if (memberRefs.footerMapIframeEl.dataset.mapKey !== venueFull) {
+        memberRefs.footerMapIframeEl.dataset.mapKey = venueFull;
+        memberRefs.footerMapIframeEl.src = embedUrl;
+      }
+    });
+
+    syncAdminSiteInputs(merged, { rebuildLists: false });
   }
 
   function clearStreamPlayer() {
@@ -461,6 +1079,10 @@
       adminHubRefs.newMatchBtn.hidden = !hasMatch;
       adminHubRefs.newMatchBtn.disabled = isSavingAdmin;
       adminHubRefs.clearStreamBtn.disabled = isSavingAdmin || !hasMatch || !hasStream;
+      if (adminHubRefs.deleteMatchBtn) {
+        adminHubRefs.deleteMatchBtn.hidden = !hasMatch;
+        adminHubRefs.deleteMatchBtn.disabled = isSavingAdmin;
+      }
     });
   }
 
@@ -698,6 +1320,12 @@
       }
 
       renderMatch(data);
+      if (shouldInsert && adminHubRefs.slotPresetSelect) {
+        adminHubRefs.slotPresetSelect.value = '';
+      }
+      if (adminHubRefs.battingTeamInput) {
+        delete adminHubRefs.battingTeamInput.dataset.fromPreset;
+      }
       setAdminHubStatus(
         shouldInsert ? `Match #${data.id} created and live.` : 'Live hub updated.'
       );
@@ -744,6 +1372,214 @@
     } finally {
       isSavingAdmin = false;
       syncAdminHubInputs(latestMatch);
+    }
+  }
+
+  async function deleteAdminMatch() {
+    if (currentRole !== 'admin') {
+      triggerLocalLockdown();
+      return;
+    }
+    if (!latestMatch || !adminHubRefs || isSavingAdmin || isLockedDown) return;
+
+    const label = latestMatch.title || `Match #${latestMatch.id}`;
+    if (!window.confirm(`Delete "${label}"? This removes the active match from Live Hub.`)) {
+      return;
+    }
+
+    const deletedId = latestMatch.id;
+    showAdminHubError('');
+    setAdminHubStatus('Deleting match…');
+    isSavingAdmin = true;
+    syncAdminHubInputs(latestMatch);
+
+    try {
+      const { error } = await supabaseClient
+        .from('matches')
+        .delete()
+        .eq('id', deletedId);
+
+      if (error) {
+        const msg =
+          error.code === '23503'
+            ? 'Remove highlight clips linked to this match on Highlights before deleting it.'
+            : error.message || 'Unable to delete match.';
+        showAdminHubError(msg);
+        setAdminHubStatus('');
+        return;
+      }
+
+      try {
+        window.localStorage.removeItem(`cricket_scorer_undo_v1:${deletedId}`);
+      } catch (_err) {}
+
+      await fetchLatestMatch();
+      setAdminHubStatus(`Deleted ${label}.`);
+    } catch (err) {
+      showAdminHubError((err && err.message) || 'Unable to delete match.');
+      setAdminHubStatus('');
+    } finally {
+      isSavingAdmin = false;
+      syncAdminHubInputs(latestMatch);
+    }
+  }
+
+  async function fetchSiteSettings() {
+    try {
+      const { data, error } = await supabaseClient
+        .from('site_settings')
+        .select(SITE_SETTINGS_COLUMNS)
+        .eq('id', 1)
+        .maybeSingle();
+
+      if (currentView !== 'member' || isLockedDown) return;
+      if (error || !data) {
+        renderSiteSettings(DEFAULT_SITE_SETTINGS);
+        return;
+      }
+
+      renderSiteSettings(data);
+    } catch (_err) {
+      if (currentView !== 'member' || isLockedDown) return;
+      renderSiteSettings(DEFAULT_SITE_SETTINGS);
+    }
+  }
+
+  async function saveSiteSettings() {
+    if (currentRole !== 'admin') {
+      triggerLocalLockdown();
+      return;
+    }
+    if (!adminSiteRefs || isSavingSite || isLockedDown) return;
+
+    const venueName = adminSiteRefs.venueNameInput.value.trim();
+    if (!venueName) {
+      showAdminSiteError('Venue name cannot be empty.');
+      adminSiteRefs.venueNameInput.focus();
+      return;
+    }
+
+    const regUrlCheck = normalizeSafeHttpsUrl(
+      adminSiteRefs.registrationUrlInput.value,
+      'Registration link'
+    );
+    if (!regUrlCheck.ok) {
+      showAdminSiteError(regUrlCheck.error);
+      adminSiteRefs.registrationUrlInput.focus();
+      return;
+    }
+
+    const mapUrlCheck = normalizeSafeHttpsUrl(
+      adminSiteRefs.mapUrlInput.value,
+      'Open in Maps link'
+    );
+    if (!mapUrlCheck.ok) {
+      showAdminSiteError(mapUrlCheck.error);
+      adminSiteRefs.mapUrlInput.focus();
+      return;
+    }
+
+    const rawOrganizers = readAdminListRows(adminSiteRefs.organizersListEl);
+    const organizers = [];
+    for (const item of rawOrganizers) {
+      if (!item.name) {
+        showAdminSiteError('Every organizer row needs a Name.');
+        return;
+      }
+      const photoCheck = normalizeSafeHttpsUrl(item.photo_url, `Photo URL for ${item.name}`);
+      if (!photoCheck.ok) {
+        showAdminSiteError(photoCheck.error);
+        return;
+      }
+      organizers.push({
+        name: item.name.slice(0, 80),
+        role: (item.role || '').slice(0, 80),
+        photo_url: photoCheck.value || '',
+      });
+    }
+
+    const rawSocials = readAdminListRows(adminSiteRefs.socialsListEl);
+    const socialLinks = [];
+    for (const item of rawSocials) {
+      if (!item.label || !item.url) {
+        showAdminSiteError('Every social link needs both a Label and an https:// URL.');
+        return;
+      }
+      const urlCheck = normalizeSafeHttpsUrl(item.url, item.label);
+      if (!urlCheck.ok || !urlCheck.value) {
+        showAdminSiteError(urlCheck.error || `Invalid URL for ${item.label}.`);
+        return;
+      }
+      socialLinks.push({
+        label: item.label.slice(0, 50),
+        url: urlCheck.value,
+      });
+    }
+
+    const rawContacts = readAdminListRows(adminSiteRefs.contactsListEl);
+    const contactItems = [];
+    for (const item of rawContacts) {
+      if (!item.value) {
+        showAdminSiteError('Every contact row needs a Value.');
+        return;
+      }
+      contactItems.push({
+        label: (item.label || '').slice(0, 40),
+        value: item.value.slice(0, 140),
+      });
+    }
+
+    const payload = {
+      id: 1,
+      event_kicker:
+        adminSiteRefs.eventKickerInput.value.trim() || DEFAULT_SITE_SETTINGS.event_kicker,
+      event_title:
+        adminSiteRefs.eventTitleInput.value.trim() || DEFAULT_SITE_SETTINGS.event_title,
+      event_subtitle:
+        adminSiteRefs.eventSubtitleInput.value.trim() || DEFAULT_SITE_SETTINGS.event_subtitle,
+      event_date: adminSiteRefs.eventDateInput.value.trim() || DEFAULT_SITE_SETTINGS.event_date,
+      event_time: adminSiteRefs.eventTimeInput.value.trim() || DEFAULT_SITE_SETTINGS.event_time,
+      prize_pool: adminSiteRefs.prizePoolInput.value.trim() || DEFAULT_SITE_SETTINGS.prize_pool,
+      entry_fee_text:
+        adminSiteRefs.entryFeeInput.value.trim() || DEFAULT_SITE_SETTINGS.entry_fee_text,
+      venue_name: venueName,
+      venue_address: adminSiteRefs.venueAddressInput.value.trim(),
+      map_url: mapUrlCheck.value,
+      registration_url: regUrlCheck.value,
+      footer_note: adminSiteRefs.footerNoteInput.value.trim() || DEFAULT_SITE_SETTINGS.footer_note,
+      organizers,
+      social_links: socialLinks,
+      contact_items: contactItems,
+    };
+
+    showAdminSiteError('');
+    setAdminSiteStatus('Saving site settings…');
+    isSavingSite = true;
+    syncAdminSiteInputs(latestSiteSettings, { rebuildLists: false });
+
+    try {
+      const { data, error } = await supabaseClient
+        .from('site_settings')
+        .upsert(payload, { onConflict: 'id' })
+        .select(SITE_SETTINGS_COLUMNS)
+        .single();
+
+      if (error) {
+        showAdminSiteError(error.message || 'Unable to save site settings.');
+        setAdminSiteStatus('');
+        return;
+      }
+
+      adminSiteRefs.isDirty = false;
+      renderSiteSettings(data);
+      syncAdminSiteInputs(data, { rebuildLists: true });
+      setAdminSiteStatus('Site settings saved and live.');
+    } catch (err) {
+      showAdminSiteError((err && err.message) || 'Unable to save site settings.');
+      setAdminSiteStatus('');
+    } finally {
+      isSavingSite = false;
+      syncAdminSiteInputs(latestSiteSettings, { rebuildLists: false });
     }
   }
 
@@ -923,6 +1759,13 @@
               return;
             }
           }
+
+          if (adminSiteRefs && m.target === adminSiteRefs.card) {
+            if (currentRole !== 'admin' || m.target.hidden || m.target.hasAttribute('style')) {
+              triggerLocalLockdown();
+              return;
+            }
+          }
         }
 
         if (m.type === 'childList') {
@@ -939,6 +1782,7 @@
               errorView,
               memberTpl,
               adminHubTpl,
+              adminSiteTpl,
             ]);
             if (memberRefs && currentView === 'member') {
               allowedNodes.add(memberRefs.view);
@@ -966,7 +1810,10 @@
             for (const node of m.addedNodes) {
               if (
                 node.nodeType === 1 &&
-                (node.id === 'admin-hub-card' || node.id === 'admin-hub-form') &&
+                (node.id === 'admin-hub-card' ||
+                  node.id === 'admin-hub-form' ||
+                  node.id === 'admin-site-card' ||
+                  node.id === 'admin-site-form') &&
                 currentRole !== 'admin'
               ) {
                 triggerLocalLockdown();
@@ -1044,6 +1891,16 @@
             ) {
               fetchLatestMatch();
             }
+          }
+        }
+      )
+      .on(
+        'postgres_changes',
+        { event: '*', schema: 'public', table: 'site_settings' },
+        (payload) => {
+          if (currentView !== 'member' || isLockedDown) return;
+          if ((payload.eventType === 'INSERT' || payload.eventType === 'UPDATE') && payload.new) {
+            renderSiteSettings(payload.new);
           }
         }
       )
@@ -1129,9 +1986,10 @@
         currentRole = roleText;
         mountMemberView(roleText, session.user?.email || '');
         ensureRealtimeSubscribed();
-        await fetchLatestMatch();
+        await Promise.all([fetchLatestMatch(), fetchSiteSettings()]);
       } else {
         renderStream(latestMatch);
+        renderSiteSettings(latestSiteSettings || DEFAULT_SITE_SETTINGS);
         syncAdminHubInputs(latestMatch);
       }
     } catch (err) {
@@ -1201,6 +2059,7 @@
   document.addEventListener('visibilitychange', () => {
     if (document.visibilityState === 'visible' && currentView === 'member' && !isLockedDown) {
       fetchLatestMatch();
+      fetchSiteSettings();
     }
   });
 
