@@ -20,13 +20,28 @@
     venue_address: '',
     map_url:
       'https://www.google.com/maps/search/?api=1&query=Vasantdada+Patil+College+of+Engineering',
-    registration_url: '',
+    registration_url: 'https://q.me-qr.com/450gqlci',
     footer_note: 'Chillers & Sixers Edition 2K26-27 · ISHRAE AIKTC × ISHRAE Mumbai Chapter.',
     organizers: [],
     team_logos: [],
     social_links: [],
-    contact_items: [],
+    contact_items: [
+      { label: 'Hanzala Qureshi', value: '91373 69246' },
+      { label: 'Huzefa Shaikh', value: '81084 84008' },
+    ],
   });
+
+  function mergeSiteSettings(settings) {
+    const raw = settings && typeof settings === 'object' ? settings : {};
+    const merged = { ...DEFAULT_SITE_SETTINGS, ...raw };
+    if (!String(merged.registration_url || '').trim()) {
+      merged.registration_url = DEFAULT_SITE_SETTINGS.registration_url;
+    }
+    if (!Array.isArray(merged.contact_items) || merged.contact_items.length === 0) {
+      merged.contact_items = DEFAULT_SITE_SETTINGS.contact_items;
+    }
+    return merged;
+  }
   const YOUTUBE_ID_RE = /^[A-Za-z0-9_-]{11}$/;
   const ALLOWED_YT_HOSTS = new Set([
     'youtube.com',
@@ -1381,7 +1396,7 @@
 
   function syncAdminSiteInputs(settings, { rebuildLists = false } = {}) {
     if (currentRole !== 'admin' || !adminSiteRefs) return;
-    const s = { ...DEFAULT_SITE_SETTINGS, ...(settings || {}) };
+    const s = mergeSiteSettings(settings);
     const active = document.activeElement;
 
     withAppMutation(() => {
@@ -1435,7 +1450,7 @@
   }
 
   function renderSiteSettings(settings) {
-    const merged = { ...DEFAULT_SITE_SETTINGS, ...(settings || {}) };
+    const merged = mergeSiteSettings(settings);
     latestSiteSettings = merged;
     if (!memberRefs) return;
 
