@@ -44,6 +44,7 @@
   let isLockedDown = false;
   let isAppUpdating = false;
   let tamperObserver = null;
+  let stopViewerTracker = null;
   let scorerRefs = null;
   const memoryUndoFallback = new Map();
 
@@ -275,6 +276,10 @@
   }
 
   function unmountScorerView() {
+    if (stopViewerTracker) {
+      stopViewerTracker();
+      stopViewerTracker = null;
+    }
     if (!scorerRefs) return;
     withAppMutation(() => {
       scorerRefs.shell.remove();
@@ -293,6 +298,7 @@
     const navMenuToggle = fragment.getElementById('nav-menu-toggle');
     const navMenu = fragment.getElementById('nav-menu');
     const adminLinkEl = fragment.getElementById('admin-link');
+    const historyLinkEl = fragment.getElementById('history-link');
     const signOutBtn = fragment.getElementById('sign-out-btn');
 
     const scorerMatchIdEl = fragment.getElementById('scorer-match-id');
@@ -346,6 +352,14 @@
         adminLinkEl.hidden = false;
       } else {
         adminLinkEl.remove();
+      }
+    }
+
+    if (historyLinkEl) {
+      if (isAdmin) {
+        historyLinkEl.hidden = false;
+      } else {
+        historyLinkEl.remove();
       }
     }
 
@@ -405,6 +419,7 @@
       shell,
       view,
       adminLinkEl: isAdmin ? adminLinkEl : null,
+      historyLinkEl: isAdmin && historyLinkEl ? historyLinkEl : null,
       scorerMatchIdEl,
       scorerErrorEl,
       scorerNoMatchEl,
@@ -452,7 +467,12 @@
 
       if (name !== 'scorer') {
         currentRole = null;
-        teardownRealtime();
+        if (stopViewerTracker) {
+      stopViewerTracker();
+      stopViewerTracker = null;
+    }
+
+    teardownRealtime();
         unmountScorerView();
       }
     });
@@ -517,6 +537,11 @@
       tamperObserver = null;
     }
 
+    if (stopViewerTracker) {
+      stopViewerTracker();
+      stopViewerTracker = null;
+    }
+
     teardownRealtime();
 
     try {
@@ -575,6 +600,13 @@
           }
 
           if (scorerRefs && scorerRefs.adminLinkEl && m.target === scorerRefs.adminLinkEl) {
+            if (currentRole !== 'admin') {
+              triggerLocalLockdown();
+              return;
+            }
+          }
+
+          if (scorerRefs && scorerRefs.historyLinkEl && m.target === scorerRefs.historyLinkEl) {
             if (currentRole !== 'admin') {
               triggerLocalLockdown();
               return;
@@ -1107,6 +1139,13 @@
         showView('scorer');
         currentRole = roleText;
         mountScorerView(roleText, session.user?.email || '');
+        if (window.ViewerTracker) {
+          stopViewerTracker = window.ViewerTracker.start(
+            supabaseClient,
+            'scorer',
+            () => !isLockedDown && currentView === 'scorer'
+          );
+        }
         ensureRealtimeSubscribed();
         await fetchLatestMatch();
       }

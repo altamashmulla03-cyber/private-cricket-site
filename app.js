@@ -72,9 +72,12 @@
   let initialAuthHandled = false;
   let latestMatch = null;
   let latestSiteSettings = null;
+  let latestAuditLogs = [];
+  let activeAuditFilter = 'all';
   let matchChannel = null;
   let isSavingAdmin = false;
   let isSavingSite = false;
+  let isRunningSecurityChecks = false;
   let isLockedDown = false;
   let isAppUpdating = false;
 
@@ -82,6 +85,8 @@
   let adminHubRefs = null;
   let adminSiteRefs = null;
   let tamperObserver = null;
+  let stopViewerTracker = null;
+  let historyRefreshTimer = null;
 
   function withAppMutation(fn) {
     isAppUpdating = true;
@@ -536,7 +541,19 @@
     }
   }
 
+  function stopTrackingAndTimers() {
+    if (stopViewerTracker) {
+      stopViewerTracker();
+      stopViewerTracker = null;
+    }
+    if (historyRefreshTimer) {
+      window.clearInterval(historyRefreshTimer);
+      historyRefreshTimer = null;
+    }
+  }
+
   function unmountMemberView() {
+    stopTrackingAndTimers();
     unmountAdminHub();
     if (!memberRefs) return;
 
@@ -558,6 +575,7 @@
     const navMenu = fragment.getElementById('nav-menu');
     const scorerLinkEl = fragment.getElementById('scorer-link');
     const adminLinkEl = fragment.getElementById('admin-link');
+    const historyLinkEl = fragment.getElementById('history-link');
     const signOutBtn = fragment.getElementById('sign-out-btn');
 
     const streamCard = fragment.getElementById('stream-card');
@@ -610,6 +628,23 @@
     const footerOpenMapsLinkEl = fragment.getElementById('footer-open-maps-link');
     const footerMapIframeEl = fragment.getElementById('footer-map-iframe');
 
+    const viewersLivePillEl = fragment.getElementById('viewers-live-pill');
+    const viewersNowCountEl = fragment.getElementById('viewers-now-count');
+    const viewersRecentCountEl = fragment.getElementById('viewers-recent-count');
+    const viewersErrorEl = fragment.getElementById('viewers-error');
+    const viewersEmptyEl = fragment.getElementById('viewers-empty');
+    const viewersTableWrapEl = fragment.getElementById('viewers-table-wrap');
+    const viewersTbodyEl = fragment.getElementById('viewers-tbody');
+    const refreshHistoryBtn = fragment.getElementById('refresh-history-btn');
+    const auditCountPillEl = fragment.getElementById('audit-count-pill');
+    const auditErrorEl = fragment.getElementById('audit-error');
+    const auditEmptyEl = fragment.getElementById('audit-empty');
+    const auditListEl = fragment.getElementById('audit-list');
+    const auditFilterBtns = Array.from(fragment.querySelectorAll('[data-audit-filter]'));
+    const runSecurityChecksBtn = fragment.getElementById('run-security-checks-btn');
+    const securityOverallPillEl = fragment.getElementById('security-overall-pill');
+    const securityResultsListEl = fragment.getElementById('security-results-list');
+
     memberRoleEl.textContent = roleText;
     memberEmailEl.textContent = emailText;
 
@@ -628,6 +663,14 @@
         adminLinkEl.hidden = false;
       } else {
         adminLinkEl.remove();
+      }
+    }
+
+    if (historyLinkEl) {
+      if (isAdmin) {
+        historyLinkEl.hidden = false;
+      } else {
+        historyLinkEl.remove();
       }
     }
 
@@ -688,6 +731,32 @@
       });
     }
 
+    if (refreshHistoryBtn) {
+      refreshHistoryBtn.addEventListener('click', () => {
+        fetchHistoryData();
+      });
+    }
+
+    if (auditFilterBtns.length > 0) {
+      auditFilterBtns.forEach((btn) => {
+        btn.addEventListener('click', () => {
+          activeAuditFilter = btn.dataset.auditFilter || 'all';
+          auditFilterBtns.forEach((b) => {
+            const active = b === btn;
+            b.classList.toggle('is-active', active);
+            b.setAttribute('aria-pressed', active ? 'true' : 'false');
+          });
+          renderAuditLogs();
+        });
+      });
+    }
+
+    if (runSecurityChecksBtn) {
+      runSecurityChecksBtn.addEventListener('click', () => {
+        runSecuritySelfChecks();
+      });
+    }
+
     withAppMutation(() => {
       appEl.appendChild(fragment);
     });
@@ -697,6 +766,7 @@
       grid,
       scorerLinkEl: canScore && scorerLinkEl ? scorerLinkEl : null,
       adminLinkEl: isAdmin && adminLinkEl ? adminLinkEl : null,
+      historyLinkEl: isAdmin && historyLinkEl ? historyLinkEl : null,
       streamCard,
       streamBadgeEl,
       noStreamStateEl,
@@ -742,12 +812,427 @@
       footerVenueLineEl,
       footerOpenMapsLinkEl,
       footerMapIframeEl,
+      viewersLivePillEl,
+      viewersNowCountEl,
+      viewersRecentCountEl,
+      viewersErrorEl,
+      viewersEmptyEl,
+      viewersTableWrapEl,
+      viewersTbodyEl,
+      refreshHistoryBtn,
+      auditCountPillEl,
+      auditErrorEl,
+      auditEmptyEl,
+      auditListEl,
+      runSecurityChecksBtn,
+      securityOverallPillEl,
+      securityResultsListEl,
     };
 
     renderSiteSettings(latestSiteSettings || DEFAULT_SITE_SETTINGS);
 
     if (PAGE_MODE === 'admin' && roleText === 'admin') {
       mountAdminHub();
+    }
+  }
+
+  function formatRelativeTime(isoTimestamp) {
+    const ms = Date.parse(isoTimestamp || '');
+    if (!Number.isFinite(ms)) return 'Unknown';
+    const diffSec = Math.max(0, Math.floor((Date.now() - ms) / 1000));
+    if (diffSec < 15) return 'Just now';
+    if (diffSec < 60) return `${diffSec}s ago`;
+    const diffMin = Math.floor(diffSec / 60);
+    if (diffMin < 60) return `${diffMin}m ago`;
+    const diffHr = Math.floor(diffMin / 60);
+    if (diffHr < 24) return `${diffHr}h ago`;
+    return `${Math.floor(diffHr / 24)}d ago`;
+  }
+
+  function formatPageName(pageKey) {
+    const map = {
+      home: 'Live Hub',
+      schedule: 'Schedule & Info',
+      highlights: 'Highlights',
+      scorer: 'Scorer',
+      admin: 'Admin Console',
+      history: 'Activity & Viewers',
+    };
+    return map[pageKey] || 'Live Hub';
+  }
+
+  function renderViewerSessions(rows) {
+    if (!memberRefs || !memberRefs.viewersTbodyEl) return;
+    const list = Array.isArray(rows) ? rows : [];
+    const nowMs = Date.now();
+    let watchingNow = 0;
+
+    withAppMutation(() => {
+      memberRefs.viewersTbodyEl.replaceChildren();
+      if (list.length === 0) {
+        memberRefs.viewersEmptyEl.hidden = false;
+        memberRefs.viewersTableWrapEl.hidden = true;
+      } else {
+        memberRefs.viewersEmptyEl.hidden = true;
+        memberRefs.viewersTableWrapEl.hidden = false;
+      }
+
+      list.forEach((row) => {
+        const seenMs = Date.parse(row.last_seen_at || '');
+        const isLive = Number.isFinite(seenMs) && nowMs - seenMs <= 90000;
+        if (isLive) watchingNow += 1;
+
+        const tr = document.createElement('tr');
+
+        const statusTd = document.createElement('td');
+        const statusPill = document.createElement('span');
+        statusPill.className = `status-pill ${isLive ? 'status-pill--live' : 'status-pill--idle'}`;
+        statusPill.textContent = isLive ? 'Watching Now' : 'Recent';
+        statusTd.appendChild(statusPill);
+
+        const emailTd = document.createElement('td');
+        emailTd.textContent = row.email || '';
+
+        const roleTd = document.createElement('td');
+        roleTd.textContent = row.role || 'viewer';
+
+        const pageTd = document.createElement('td');
+        pageTd.textContent = formatPageName(row.current_page);
+
+        const timeTd = document.createElement('td');
+        const exact = Number.isFinite(seenMs) ? new Date(seenMs).toLocaleTimeString() : '';
+        timeTd.textContent = exact ? `${formatRelativeTime(row.last_seen_at)} (${exact})` : '—';
+
+        tr.append(statusTd, emailTd, roleTd, pageTd, timeTd);
+        memberRefs.viewersTbodyEl.appendChild(tr);
+      });
+
+      memberRefs.viewersNowCountEl.textContent = String(watchingNow);
+      memberRefs.viewersRecentCountEl.textContent = String(list.length);
+      memberRefs.viewersLivePillEl.textContent = `${watchingNow} watching now`;
+    });
+  }
+
+  function renderAuditLogs() {
+    if (!memberRefs || !memberRefs.auditListEl) return;
+    const filtered =
+      activeAuditFilter === 'all'
+        ? latestAuditLogs
+        : latestAuditLogs.filter((item) => item.table_name === activeAuditFilter);
+
+    withAppMutation(() => {
+      memberRefs.auditListEl.replaceChildren();
+      memberRefs.auditCountPillEl.textContent = `${filtered.length} entr${filtered.length === 1 ? 'y' : 'ies'}`;
+
+      if (filtered.length === 0) {
+        memberRefs.auditEmptyEl.hidden = false;
+        return;
+      }
+      memberRefs.auditEmptyEl.hidden = true;
+
+      const areaLabels = {
+        site_settings: 'Site & Info',
+        matches: 'Matches & Scores',
+        highlights: 'Highlights',
+      };
+
+      filtered.forEach((entry) => {
+        const card = document.createElement('article');
+        card.className = 'audit-item';
+
+        const top = document.createElement('div');
+        top.className = 'audit-item-top';
+
+        const badges = document.createElement('div');
+        badges.className = 'audit-badges';
+
+        const actionBadge = document.createElement('span');
+        const actionLower = String(entry.action || 'UPDATE').toLowerCase();
+        actionBadge.className = `action-badge action-badge--${actionLower}`;
+        actionBadge.textContent = entry.action || 'UPDATE';
+
+        const areaBadge = document.createElement('span');
+        areaBadge.className = 'pill';
+        areaBadge.textContent = areaLabels[entry.table_name] || entry.table_name || 'Change';
+
+        badges.append(actionBadge, areaBadge);
+
+        const timeEl = document.createElement('span');
+        timeEl.className = 'audit-time';
+        const ms = Date.parse(entry.created_at || '');
+        timeEl.textContent = Number.isFinite(ms) ? new Date(ms).toLocaleString() : '';
+
+        top.append(badges, timeEl);
+
+        const summaryEl = document.createElement('p');
+        summaryEl.className = 'audit-summary';
+        summaryEl.textContent = entry.summary || '';
+
+        const actorEl = document.createElement('p');
+        actorEl.className = 'audit-actor';
+        const rolePart = entry.actor_role ? ` (${entry.actor_role})` : '';
+        actorEl.textContent = `By: ${entry.actor_email || 'unknown'}${rolePart}`;
+
+        card.append(top, summaryEl, actorEl);
+        memberRefs.auditListEl.appendChild(card);
+      });
+    });
+  }
+
+  async function fetchHistoryData() {
+    if (PAGE_MODE !== 'history' || currentRole !== 'admin' || !memberRefs || isLockedDown) {
+      return;
+    }
+
+    if (memberRefs.refreshHistoryBtn) memberRefs.refreshHistoryBtn.disabled = true;
+
+    try {
+      const [viewersRes, auditRes] = await Promise.all([
+        supabaseClient
+          .from('viewer_sessions')
+          .select('email, role, current_page, last_seen_at')
+          .order('last_seen_at', { ascending: false })
+          .limit(200),
+        supabaseClient
+          .from('audit_logs')
+          .select('id, created_at, actor_email, actor_role, table_name, record_id, action, summary, details')
+          .order('created_at', { ascending: false })
+          .limit(100),
+      ]);
+
+      if (currentView !== 'member' || isLockedDown) return;
+
+      withAppMutation(() => {
+        if (viewersRes.error) {
+          memberRefs.viewersErrorEl.textContent =
+            viewersRes.error.message || 'Unable to load viewer list.';
+          memberRefs.viewersErrorEl.hidden = false;
+        } else {
+          memberRefs.viewersErrorEl.textContent = '';
+          memberRefs.viewersErrorEl.hidden = true;
+          renderViewerSessions(viewersRes.data);
+        }
+
+        if (auditRes.error) {
+          memberRefs.auditErrorEl.textContent =
+            auditRes.error.message || 'Unable to load audit history.';
+          memberRefs.auditErrorEl.hidden = false;
+        } else {
+          memberRefs.auditErrorEl.textContent = '';
+          memberRefs.auditErrorEl.hidden = true;
+          latestAuditLogs = Array.isArray(auditRes.data) ? auditRes.data : [];
+          renderAuditLogs();
+        }
+      });
+    } catch (err) {
+      if (currentView !== 'member' || isLockedDown) return;
+      withAppMutation(() => {
+        if (memberRefs.viewersErrorEl) {
+          memberRefs.viewersErrorEl.textContent =
+            (err && err.message) || 'Unable to refresh activity data.';
+          memberRefs.viewersErrorEl.hidden = false;
+        }
+      });
+    } finally {
+      if (memberRefs && memberRefs.refreshHistoryBtn) {
+        memberRefs.refreshHistoryBtn.disabled = false;
+      }
+    }
+  }
+
+  async function runSecuritySelfChecks() {
+    if (
+      PAGE_MODE !== 'history' ||
+      currentRole !== 'admin' ||
+      !memberRefs ||
+      !memberRefs.securityResultsListEl ||
+      isRunningSecurityChecks ||
+      isLockedDown
+    ) {
+      return;
+    }
+
+    isRunningSecurityChecks = true;
+    withAppMutation(() => {
+      memberRefs.runSecurityChecksBtn.disabled = true;
+      memberRefs.securityOverallPillEl.textContent = 'Running…';
+      memberRefs.securityResultsListEl.replaceChildren();
+    });
+
+    const checks = [];
+    const addResult = (title, status, detail) => {
+      checks.push({ title, status, detail });
+    };
+
+    try {
+      const anonHeaders = {
+        apikey: config.supabasePublishableKey,
+        'Content-Type': 'application/json',
+      };
+
+      const anonTableTargets = [
+        'matches',
+        'highlights',
+        'site_settings',
+        'audit_logs',
+        'viewer_sessions',
+        'members',
+      ];
+      let anonExposure = null;
+      const anonStatuses = [];
+
+      for (const tbl of anonTableTargets) {
+        const res = await fetch(`${config.supabaseUrl}/rest/v1/${tbl}?select=*&limit=1`, {
+          headers: anonHeaders,
+        });
+        if (res.status === 200) {
+          const rows = await res.json();
+          if (Array.isArray(rows) && rows.length > 0) {
+            anonExposure = `${tbl} returned ${rows.length} row(s) without sign-in`;
+            break;
+          }
+          anonStatuses.push(`${tbl}:200(0 rows)`);
+        } else if (res.status === 401 || res.status === 403) {
+          anonStatuses.push(`${tbl}:${res.status}`);
+        } else {
+          anonExposure = `${tbl} returned unexpected HTTP ${res.status}`;
+          break;
+        }
+      }
+
+      const anonRpcRes = await fetch(`${config.supabaseUrl}/rest/v1/rpc/my_role`, {
+        method: 'POST',
+        headers: anonHeaders,
+        body: '{}',
+      });
+      if (anonRpcRes.status === 200) {
+        const rpcData = await anonRpcRes.json();
+        if (rpcData !== null) {
+          anonExposure = `anon rpc/my_role returned ${JSON.stringify(rpcData)}`;
+        }
+      }
+
+      addResult(
+        'Outsider / Publishable-Key Lockout',
+        anonExposure ? 'fail' : 'pass',
+        anonExposure || `Blocked across all 6 tables & RPC (${anonStatuses.join(', ')})`
+      );
+
+      const membersProbe = await supabaseClient.from('members').select('email').limit(1);
+      const membersBlocked =
+        Boolean(membersProbe.error) ||
+        (Array.isArray(membersProbe.data) && membersProbe.data.length === 0);
+      addResult(
+        'Members Table Client Lockout',
+        membersBlocked ? 'pass' : 'fail',
+        membersBlocked
+          ? `Protected (${membersProbe.error ? membersProbe.error.message : '0 rows readable by client'})`
+          : 'Client was able to read public.members rows!'
+      );
+
+      const auditProbe = await supabaseClient.from('audit_logs').insert({
+        actor_email: 'security-check@test',
+        table_name: 'matches',
+        record_id: '0',
+        action: 'INSERT',
+        summary: 'Probe forgery attempt',
+      });
+      addResult(
+        'Immutable Audit Log Enforcement',
+        auditProbe.error ? 'pass' : 'fail',
+        auditProbe.error
+          ? `Blocked client forgery (${auditProbe.error.code || auditProbe.error.message})`
+          : 'WARNING: client insert into audit_logs succeeded!'
+      );
+
+      const viewerSpoofProbe = await supabaseClient.from('viewer_sessions').insert({
+        email: 'spoof@test',
+        role: 'viewer',
+        current_page: 'home',
+      });
+      addResult(
+        'Viewer Presence Spoof Lockout',
+        viewerSpoofProbe.error ? 'pass' : 'fail',
+        viewerSpoofProbe.error
+          ? `Blocked direct table write (${viewerSpoofProbe.error.code || viewerSpoofProbe.error.message})`
+          : 'WARNING: direct client insert into viewer_sessions succeeded!'
+      );
+
+      const roleCheck = await supabaseClient.rpc('my_role');
+      addResult(
+        'Admin Role RPC Verification',
+        !roleCheck.error && roleCheck.data === 'admin' ? 'pass' : 'fail',
+        roleCheck.error
+          ? roleCheck.error.message
+          : `Verified signed-in role: ${String(roleCheck.data)}`
+      );
+
+      const jsStreamBlocked = !parseStreamInput('javascript:alert(1)').ok;
+      const httpMapBlocked = !normalizeSafeHttpsUrl('http://insecure.example/map', 'Map').ok;
+      addResult(
+        'XSS & Non-HTTPS Link Validation',
+        jsStreamBlocked && httpMapBlocked ? 'pass' : 'fail',
+        jsStreamBlocked && httpMapBlocked
+          ? 'Rejected javascript: stream URI and plain http:// link'
+          : 'URL validation check failed'
+      );
+
+      const isPublishableKey =
+        typeof config.supabasePublishableKey === 'string' &&
+        !config.supabasePublishableKey.includes('service_role') &&
+        !config.supabasePublishableKey.startsWith('sb_secret_');
+      const isHttpsOrLocal =
+        window.location.protocol === 'https:' ||
+        window.location.hostname === 'localhost' ||
+        window.location.hostname === '127.0.0.1';
+      addResult(
+        'Key Hygiene, Transport & DOM Tamper Guard',
+        isPublishableKey && Boolean(tamperObserver) && isHttpsOrLocal ? 'pass' : 'warn',
+        `Publishable key only: ${isPublishableKey ? 'Yes' : 'No'} · Tamper guard: ${tamperObserver ? 'Active' : 'Off'} · Origin: ${window.location.origin}`
+      );
+    } catch (err) {
+      addResult('Security Audit Probe Error', 'fail', (err && err.message) || 'Probe failed');
+    } finally {
+      isRunningSecurityChecks = false;
+      if (!memberRefs || isLockedDown) return;
+
+      const failCount = checks.filter((c) => c.status === 'fail').length;
+      const warnCount = checks.filter((c) => c.status === 'warn').length;
+
+      withAppMutation(() => {
+        memberRefs.runSecurityChecksBtn.disabled = false;
+        memberRefs.securityOverallPillEl.textContent =
+          failCount > 0
+            ? `${failCount} Issue(s)`
+            : warnCount > 0
+            ? `${checks.length} Checked (${warnCount} Warn)`
+            : `All ${checks.length} Passed`;
+
+        checks.forEach((c) => {
+          const row = document.createElement('div');
+          row.className = 'security-result-row';
+
+          const meta = document.createElement('div');
+          meta.className = 'security-result-meta';
+
+          const titleEl = document.createElement('p');
+          titleEl.className = 'security-result-title';
+          titleEl.textContent = c.title;
+
+          const detailEl = document.createElement('p');
+          detailEl.className = 'security-result-detail';
+          detailEl.textContent = c.detail;
+
+          meta.append(titleEl, detailEl);
+
+          const badge = document.createElement('span');
+          badge.className = `security-badge security-badge--${c.status}`;
+          badge.textContent = c.status.toUpperCase();
+
+          row.append(meta, badge);
+          memberRefs.securityResultsListEl.appendChild(row);
+        });
+      });
     }
   }
 
@@ -1668,7 +2153,8 @@
 
       if (name !== 'member') {
         currentRole = null;
-        teardownRealtime();
+        stopTrackingAndTimers();
+    teardownRealtime();
         unmountMemberView();
       }
     });
@@ -1745,6 +2231,7 @@
       tamperObserver = null;
     }
 
+    stopTrackingAndTimers();
     teardownRealtime();
 
     try {
@@ -1801,7 +2288,7 @@
           if (memberRefs && m.target === memberRefs.view) {
             if (
               currentView !== 'member' ||
-              (PAGE_MODE === 'admin' && currentRole !== 'admin') ||
+              ((PAGE_MODE === 'admin' || PAGE_MODE === 'history') && currentRole !== 'admin') ||
               m.target.hidden ||
               m.target.hasAttribute('style')
             ) {
@@ -1818,6 +2305,13 @@
           }
 
           if (memberRefs && memberRefs.adminLinkEl && m.target === memberRefs.adminLinkEl) {
+            if (currentRole !== 'admin') {
+              triggerLocalLockdown();
+              return;
+            }
+          }
+
+          if (memberRefs && memberRefs.historyLinkEl && m.target === memberRefs.historyLinkEl) {
             if (currentRole !== 'admin') {
               triggerLocalLockdown();
               return;
@@ -2057,7 +2551,7 @@
 
       lastVerifiedToken = session.access_token || null;
 
-      if (PAGE_MODE === 'admin' && roleText !== 'admin') {
+      if ((PAGE_MODE === 'admin' || PAGE_MODE === 'history') && roleText !== 'admin') {
         currentRole = null;
         showView('unauthorized');
         return;
@@ -2072,15 +2566,35 @@
         showView('member');
         currentRole = roleText;
         mountMemberView(roleText, session.user?.email || '');
+        if (window.ViewerTracker) {
+          stopViewerTracker = window.ViewerTracker.start(
+            supabaseClient,
+            PAGE_MODE,
+            () => !isLockedDown && currentView === 'member'
+          );
+        }
         ensureRealtimeSubscribed();
         await Promise.all([
-          PAGE_MODE === 'schedule' ? Promise.resolve() : fetchLatestMatch(),
+          PAGE_MODE === 'schedule' || PAGE_MODE === 'history'
+            ? Promise.resolve()
+            : fetchLatestMatch(),
           fetchSiteSettings(),
+          PAGE_MODE === 'history' ? fetchHistoryData() : Promise.resolve(),
         ]);
+        if (PAGE_MODE === 'history' && !historyRefreshTimer) {
+          historyRefreshTimer = window.setInterval(() => {
+            if (document.visibilityState === 'visible' && currentView === 'member' && !isLockedDown) {
+              fetchHistoryData();
+            }
+          }, 20000);
+        }
       } else {
         renderStream(latestMatch);
         renderSiteSettings(latestSiteSettings || DEFAULT_SITE_SETTINGS);
         syncAdminHubInputs(latestMatch);
+        if (PAGE_MODE === 'history') {
+          fetchHistoryData();
+        }
       }
     } catch (err) {
       if (checkId !== activeCheckId || isLockedDown) return;
@@ -2153,10 +2667,13 @@
 
   document.addEventListener('visibilitychange', () => {
     if (document.visibilityState === 'visible' && currentView === 'member' && !isLockedDown) {
-      if (PAGE_MODE !== 'schedule') {
+      if (PAGE_MODE !== 'schedule' && PAGE_MODE !== 'history') {
         fetchLatestMatch();
       }
       fetchSiteSettings();
+      if (PAGE_MODE === 'history') {
+        fetchHistoryData();
+      }
     }
   });
 

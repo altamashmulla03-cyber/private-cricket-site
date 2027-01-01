@@ -1,0 +1,278 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+  <meta name="theme-color" content="#0a1538">
+  <link rel="icon" href="data:,">
+  <title>Activity, Viewers &amp; Security · ISHRAE Premier League 2K26-27</title>
+  <link rel="stylesheet" href="./style.css">
+</head>
+<body data-page="history">
+  <main id="app" class="app-shell">
+    <!-- Initial loading state while session & membership are checked -->
+    <section id="loading-view" class="center-screen auth-backdrop" aria-live="polite">
+      <div class="spinner" aria-hidden="true"></div>
+      <p id="loading-text" class="status-text">Checking access…</p>
+    </section>
+
+    <!-- Unauthenticated Google sign-in view (kept private) -->
+    <section id="auth-view" class="center-screen auth-backdrop" hidden>
+      <div class="card auth-card">
+        <div class="brand-mark" aria-hidden="true">
+          <svg viewBox="0 0 32 32" width="28" height="28" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M10 26V8m6 18V8m6 18V8M8 8h16" />
+            <circle cx="24" cy="23" r="3" fill="currentColor" stroke="none" />
+          </svg>
+        </div>
+        <h1>Activity &amp; Viewers</h1>
+        <p class="subtitle">Sign in with an authorized admin Google account.</p>
+
+        <p id="auth-error" class="error-banner" role="alert" hidden></p>
+
+        <button id="sign-in-btn" type="button" class="btn btn-google btn-pill">
+          <span class="google-badge" aria-hidden="true">
+            <svg viewBox="0 0 24 24" width="16" height="16">
+              <path fill="#4285F4" d="M23.745 12.27c0-.7-.06-1.4-.19-2.07H12v4.51h6.6c-.29 1.52-1.14 2.82-2.4 3.68v3.05h3.88c2.27-2.09 3.665-5.17 3.665-9.17Z" />
+              <path fill="#34A853" d="M12 24c3.24 0 5.95-1.08 7.93-2.91l-3.88-3.05c-1.08.72-2.45 1.16-4.05 1.16-3.12 0-5.77-2.11-6.72-4.96H1.29v3.14C3.26 21.3 7.31 24 12 24Z" />
+              <path fill="#FBBC05" d="M5.28 14.24c-.24-.72-.38-1.49-.38-2.24s.14-1.52.38-2.24V6.62H1.29C.47 8.24 0 10.06 0 12s.47 3.76 1.29 5.38l3.99-3.14Z" />
+              <path fill="#EA4335" d="M12 4.75c1.77 0 3.35.61 4.6 1.8l3.42-3.42C17.95 1.19 15.24 0 12 0 7.31 0 3.26 2.7 1.29 6.62l3.99 3.14c.95-2.85 3.6-4.96 6.72-4.96Z" />
+            </svg>
+          </span>
+          <span>Sign in with Google</span>
+        </button>
+
+        <p class="auth-footer">
+          <a href="./privacy.html" class="btn-link">Privacy Policy</a>
+        </p>
+      </div>
+    </section>
+
+    <!-- Non-member gate (when my_role returns null) -->
+    <section id="non-member-view" class="center-screen" hidden>
+      <div class="non-member-box">
+        <p class="non-member-text">Not a member</p>
+        <button id="non-member-sign-out-btn" type="button" class="btn-link">Sign out</button>
+      </div>
+    </section>
+
+    <!-- Member but not admin -->
+    <section id="unauthorized-view" class="center-screen auth-backdrop" hidden>
+      <div class="card auth-card">
+        <h1>Admin access required</h1>
+        <p class="subtitle">Only admin accounts can view viewer activity and edit history.</p>
+        <div class="action-row">
+          <a href="./index.html" class="btn btn-primary">Live Hub</a>
+          <button id="unauth-sign-out-btn" type="button" class="btn btn-secondary">Sign out</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- Fail-closed error view if RPC fails unexpectedly -->
+    <section id="error-view" class="center-screen auth-backdrop" hidden>
+      <div class="card auth-card">
+        <p id="rpc-error-message" class="error-banner" role="alert"></p>
+        <div class="action-row">
+          <button id="retry-role-btn" type="button" class="btn btn-primary">Try again</button>
+          <button id="error-sign-out-btn" type="button" class="btn btn-secondary">Sign out</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- Authorized admin history, live viewers & security widget (mounted only when my_role === 'admin') -->
+    <template id="member-tpl">
+      <section id="member-view" class="member-layout">
+        <header class="topbar">
+          <div class="topbar-inner">
+            <div class="topbar-brand-row">
+              <div class="topbar-title-group">
+                <a href="./index.html" class="brand-wordmark">
+                  <span class="brand-crest" aria-hidden="true">
+                    <svg viewBox="0 0 32 32" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round">
+                      <path d="M10 26V8m6 18V8m6 18V8M8 8h16" />
+                    </svg>
+                  </span>
+                  <span class="brand-stack">
+                    <span class="brand-line-top">ISHRAE</span>
+                    <span class="brand-line-bottom">Activity &amp; Audit</span>
+                  </span>
+                </a>
+                <span id="member-role" class="role-badge"></span>
+              </div>
+
+              <button
+                id="nav-menu-toggle"
+                type="button"
+                class="btn btn-nav btn-compact btn-pill menu-toggle-btn"
+                aria-expanded="false"
+                aria-controls="nav-menu"
+              >
+                <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true">
+                  <path d="M4 7h16M4 12h16M4 17h16" />
+                </svg>
+                <span>Menu</span>
+              </button>
+            </div>
+
+            <nav id="nav-menu" class="main-nav" aria-label="Main Menu">
+              <a href="./index.html" class="nav-link">Live Hub</a>
+              <a href="./schedule.html" class="nav-link">Schedule</a>
+              <a href="./highlights.html" class="nav-link">Highlights</a>
+              <a id="scorer-link" href="./scorer.html" class="nav-link" hidden>Scorer</a>
+              <a id="admin-link" href="./admin.html" class="nav-link" hidden>Admin</a>
+              <a id="history-link" href="./history.html" class="nav-link nav-link--active">History</a>
+              <a href="./privacy.html" class="nav-link">Privacy</a>
+
+              <div class="topbar-actions">
+                <span id="member-email" class="user-email"></span>
+                <button id="sign-out-btn" type="button" class="btn btn-nav btn-compact btn-pill">Sign out</button>
+              </div>
+            </nav>
+          </div>
+        </header>
+
+        <div class="hero-banner">
+          <div class="hero-inner">
+            <span class="hero-kicker">Administration · Live Viewers, Audit History &amp; Security</span>
+            <h1 class="hero-title">Activity &amp; <span class="hero-accent">Security Center</span></h1>
+            <p class="hero-subtitle">See who is watching right now, audit every website change, and run live database and browser security checks.</p>
+
+            <div class="hero-actions">
+              <a href="#viewers-card" class="btn btn-accent btn-compact btn-pill">Live Viewers</a>
+              <a href="#audit-card" class="btn btn-hero-glass btn-compact btn-pill">Edit History</a>
+              <a href="#security-widget-card" class="btn btn-hero-glass btn-compact btn-pill">Security Check</a>
+              <a href="./admin.html" class="btn btn-hero-glass btn-compact btn-pill">Admin Console</a>
+            </div>
+          </div>
+        </div>
+
+        <div id="member-grid" class="container member-grid">
+          <!-- Live & Recent Viewers -->
+          <article id="viewers-card" class="card card-full">
+            <div class="card-header">
+              <h2>Live &amp; Recent Viewers</h2>
+              <div class="history-header-actions">
+                <span id="viewers-live-pill" class="live-pill live-pill--live">0 watching now</span>
+                <button id="refresh-history-btn" type="button" class="btn btn-secondary btn-compact">Refresh</button>
+              </div>
+            </div>
+
+            <p id="viewers-error" class="error-banner scoreboard-error" role="alert" hidden></p>
+
+            <div class="stat-tiles-grid history-stat-grid">
+              <div class="stat-tile">
+                <span id="viewers-now-count" class="stat-num">0</span>
+                <span class="stat-label">Watching Now (&le; 90s)</span>
+              </div>
+              <div class="stat-tile">
+                <span id="viewers-recent-count" class="stat-num">0</span>
+                <span class="stat-label">Total Logged Viewers</span>
+              </div>
+            </div>
+
+            <p id="viewers-empty" class="muted" hidden>No signed-in member activity recorded yet.</p>
+
+            <div id="viewers-table-wrap" class="schedule-table-wrap history-table-wrap" hidden>
+              <table class="schedule-table history-table">
+                <thead>
+                  <tr>
+                    <th scope="col">Status</th>
+                    <th scope="col">Member</th>
+                    <th scope="col">Role</th>
+                    <th scope="col">Page</th>
+                    <th scope="col">Last Seen</th>
+                  </tr>
+                </thead>
+                <tbody id="viewers-tbody"></tbody>
+              </table>
+            </div>
+          </article>
+
+          <!-- Immutable Website Edit History -->
+          <article id="audit-card" class="card card-full">
+            <div class="card-header">
+              <h2>Website Edit History</h2>
+              <span id="audit-count-pill" class="pill">0 entries</span>
+            </div>
+
+            <p class="schedule-lead">
+              Automatically recorded by Postgres triggers whenever anyone adds, updates, or removes site settings, matches, or highlights.
+            </p>
+
+            <p id="audit-error" class="error-banner scoreboard-error" role="alert" hidden></p>
+
+            <div class="schedule-filter-bar" role="group" aria-label="Filter edit history">
+              <button type="button" class="filter-chip is-active" data-audit-filter="all" aria-pressed="true">All Changes</button>
+              <button type="button" class="filter-chip" data-audit-filter="site_settings" aria-pressed="false">Site &amp; Info</button>
+              <button type="button" class="filter-chip" data-audit-filter="matches" aria-pressed="false">Matches &amp; Scores</button>
+              <button type="button" class="filter-chip" data-audit-filter="highlights" aria-pressed="false">Highlights</button>
+            </div>
+
+            <p id="audit-empty" class="muted" hidden>No database edits recorded yet.</p>
+            <div id="audit-list" class="audit-list"></div>
+          </article>
+
+          <!-- Admin Live Security Verification Widget -->
+          <article id="security-widget-card" class="card card-full">
+            <div class="card-header">
+              <h2>Live Security Check Widget</h2>
+              <span id="security-overall-pill" class="pill">Ready</span>
+            </div>
+
+            <p class="schedule-lead">
+              Run real-time tests directly from your browser to verify outsider lockout, Row Level Security, immutable logs, URL sanitization, and DOM tamper protection.
+            </p>
+
+            <div class="action-row security-actions-row">
+              <button id="run-security-checks-btn" type="button" class="btn btn-primary">Run Live Security Audit</button>
+            </div>
+
+            <div id="security-results-list" class="security-results-list"></div>
+          </article>
+        </div>
+
+        <footer class="site-footer">
+          <div class="footer-inner">
+            <div>
+              <div class="brand-wordmark">
+                <span class="brand-crest" aria-hidden="true">
+                  <svg viewBox="0 0 32 32" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round">
+                    <path d="M10 26V8m6 18V8m6 18V8M8 8h16" />
+                  </svg>
+                </span>
+                <span class="brand-stack">
+                  <span class="brand-line-top">ISHRAE</span>
+                  <span class="brand-line-bottom">Premier League</span>
+                </span>
+              </div>
+              <p id="footer-note" class="footer-copy">Chillers &amp; Sixers Edition 2K26-27 · ISHRAE AIKTC × ISHRAE Mumbai Chapter.</p>
+            </div>
+
+            <div>
+              <p class="footer-heading">Quick Links</p>
+              <div class="footer-links">
+                <a href="./index.html">Live Hub</a>
+                <a href="./schedule.html">Schedule &amp; Info</a>
+                <a href="./admin.html">Admin Console</a>
+                <a href="./scorer.html">Scorer</a>
+                <a href="./highlights.html">Highlights</a>
+                <a href="./privacy.html">Privacy Policy</a>
+              </div>
+            </div>
+
+            <div>
+              <p class="footer-heading">Venue &amp; Schedule</p>
+              <p id="footer-venue-line" class="footer-copy">Tue, 26 Jan 2027 · 8:30 AM – 7:00 PM<br>Vasantdada Patil College of Engineering</p>
+            </div>
+          </div>
+        </footer>
+      </section>
+    </template>
+  </main>
+
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.121.0"></script>
+  <script src="./config.js"></script>
+  <script src="./ping.js"></script>
+  <script src="./app.js"></script>
+</body>
+</html>

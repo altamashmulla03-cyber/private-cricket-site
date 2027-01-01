@@ -45,6 +45,7 @@
   let isLockedDown = false;
   let isAppUpdating = false;
   let tamperObserver = null;
+  let stopViewerTracker = null;
 
   let highlightsRefs = null;
   let addClipRefs = null;
@@ -197,6 +198,10 @@
   }
 
   function unmountHighlightsView() {
+    if (stopViewerTracker) {
+      stopViewerTracker();
+      stopViewerTracker = null;
+    }
     unmountAddClipCard();
     if (!highlightsRefs) return;
     withAppMutation(() => {
@@ -216,6 +221,7 @@
     const navMenu = fragment.getElementById('nav-menu');
     const scorerLinkEl = fragment.getElementById('scorer-link');
     const adminLinkEl = fragment.getElementById('admin-link');
+    const historyLinkEl = fragment.getElementById('history-link');
     const signOutBtn = fragment.getElementById('sign-out-btn');
     const container = fragment.getElementById('highlights-container');
     const highlightsErrorEl = fragment.getElementById('highlights-error');
@@ -238,6 +244,14 @@
         adminLinkEl.hidden = false;
       } else {
         adminLinkEl.remove();
+      }
+    }
+
+    if (historyLinkEl) {
+      if (isAdmin) {
+        historyLinkEl.hidden = false;
+      } else {
+        historyLinkEl.remove();
       }
     }
 
@@ -275,6 +289,7 @@
       view,
       scorerLinkEl: canScore ? scorerLinkEl : null,
       adminLinkEl: isAdmin ? adminLinkEl : null,
+      historyLinkEl: isAdmin && historyLinkEl ? historyLinkEl : null,
       container,
       highlightsErrorEl,
       noHighlightsCard,
@@ -359,6 +374,11 @@
     currentView = 'locked';
     activeCheckId++;
 
+    if (stopViewerTracker) {
+      stopViewerTracker();
+      stopViewerTracker = null;
+    }
+
     if (tamperObserver) {
       tamperObserver.disconnect();
       tamperObserver = null;
@@ -433,6 +453,13 @@
           }
 
           if (highlightsRefs && highlightsRefs.adminLinkEl && m.target === highlightsRefs.adminLinkEl) {
+            if (currentRole !== 'admin') {
+              triggerLocalLockdown();
+              return;
+            }
+          }
+
+          if (highlightsRefs && highlightsRefs.historyLinkEl && m.target === highlightsRefs.historyLinkEl) {
             if (currentRole !== 'admin') {
               triggerLocalLockdown();
               return;
@@ -1058,6 +1085,13 @@
         showView('highlights');
         currentRole = roleText;
         mountHighlightsView(roleText, session.user?.email || '');
+        if (window.ViewerTracker) {
+          stopViewerTracker = window.ViewerTracker.start(
+            supabaseClient,
+            'highlights',
+            () => !isLockedDown && currentView === 'highlights'
+          );
+        }
         await loadHighlightsData();
       }
     } catch (err) {
