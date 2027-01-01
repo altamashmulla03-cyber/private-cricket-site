@@ -79,6 +79,9 @@
   let isSavingAdmin = false;
   let isSavingSite = false;
   let isRunningSecurityChecks = false;
+  let lastLiveScoreSig = null;
+  let lastMountFromSkeleton = false;
+  let hasLoadedHistoryOnce = false;
   let isLockedDown = false;
   let isAppUpdating = false;
 
@@ -573,6 +576,8 @@
   }
 
   function unmountMemberView() {
+    lastLiveScoreSig = null;
+    hasLoadedHistoryOnce = false;
     stopTrackingAndTimers();
     unmountAdminHub();
     if (!memberRefs) return;
@@ -609,6 +614,7 @@
     const realtimeStatusEl = fragment.getElementById('realtime-status');
     const matchErrorEl = fragment.getElementById('match-error');
     const noMatchStateEl = fragment.getElementById('no-match-state');
+    const scoreboardCard = fragment.getElementById('scoreboard-card');
     const scoreboardContentEl = fragment.getElementById('scoreboard-content');
     const matchTitleEl = fragment.getElementById('match-title');
     const matchTeamLogoEl = fragment.getElementById('match-team-logo');
@@ -746,7 +752,11 @@
               .map((s) => s.trim())
               .filter(Boolean);
             const visible = target === 'all' || list.includes(target);
+            const wasHidden = stageEl.classList.contains('is-stage-hidden');
             stageEl.classList.toggle('is-stage-hidden', !visible);
+            if (visible && (wasHidden || target !== 'all') && window.IntroEffects) {
+              window.IntroEffects.pulseElement(stageEl, 'is-stage-entering', 860);
+            }
           });
         });
       });
@@ -783,12 +793,15 @@
     });
 
     if (window.IntroEffects) {
-      window.IntroEffects.playOnce(view);
+      const fromSkeleton = lastMountFromSkeleton;
+      lastMountFromSkeleton = false;
+      window.IntroEffects.playArrival(view, { fromSkeleton });
     }
 
     memberRefs = {
       view,
       grid,
+      scoreboardCard,
       scorerLinkEl: canScore && scorerLinkEl ? scorerLinkEl : null,
       adminLinkEl: isAdmin && adminLinkEl ? adminLinkEl : null,
       historyLinkEl: isAdmin && historyLinkEl ? historyLinkEl : null,
@@ -937,6 +950,10 @@
       memberRefs.viewersRecentCountEl.textContent = String(list.length);
       memberRefs.viewersLivePillEl.textContent = `${watchingNow} watching now`;
     });
+
+    if (list.length > 0 && window.IntroEffects) {
+      window.IntroEffects.pulseElement(memberRefs.viewersTbodyEl, 'is-list-refreshing', 860);
+    }
   }
 
   function renderAuditLogs() {
@@ -1003,6 +1020,10 @@
         memberRefs.auditListEl.appendChild(card);
       });
     });
+
+    if (filtered.length > 0 && window.IntroEffects) {
+      window.IntroEffects.pulseElement(memberRefs.auditListEl, 'is-list-refreshing', 880);
+    }
   }
 
   async function fetchHistoryData() {
@@ -1011,6 +1032,18 @@
     }
 
     if (memberRefs.refreshHistoryBtn) memberRefs.refreshHistoryBtn.disabled = true;
+
+    if (
+      !hasLoadedHistoryOnce &&
+      memberRefs.auditListEl &&
+      memberRefs.auditListEl.children.length === 0 &&
+      window.IntroEffects
+    ) {
+      withAppMutation(() => {
+        if (memberRefs.auditEmptyEl) memberRefs.auditEmptyEl.hidden = true;
+        memberRefs.auditListEl.replaceChildren(window.IntroEffects.buildInlineSkeleton(3));
+      });
+    }
 
     try {
       const [viewersRes, auditRes] = await Promise.all([
@@ -1027,6 +1060,7 @@
       ]);
 
       if (currentView !== 'member' || isLockedDown) return;
+      hasLoadedHistoryOnce = true;
 
       withAppMutation(() => {
         if (viewersRes.error) {
@@ -1040,6 +1074,9 @@
         }
 
         if (auditRes.error) {
+          if (memberRefs.auditListEl) {
+            memberRefs.auditListEl.replaceChildren();
+          }
           memberRefs.auditErrorEl.textContent =
             auditRes.error.message || 'Unable to load audit history.';
           memberRefs.auditErrorEl.hidden = false;
@@ -1053,6 +1090,9 @@
     } catch (err) {
       if (currentView !== 'member' || isLockedDown) return;
       withAppMutation(() => {
+        if (memberRefs.auditListEl && !hasLoadedHistoryOnce) {
+          memberRefs.auditListEl.replaceChildren();
+        }
         if (memberRefs.viewersErrorEl) {
           memberRefs.viewersErrorEl.textContent =
             (err && err.message) || 'Unable to refresh activity data.';
@@ -1259,6 +1299,10 @@
           memberRefs.securityResultsListEl.appendChild(row);
         });
       });
+
+      if (checks.length > 0 && window.IntroEffects) {
+        window.IntroEffects.pulseElement(memberRefs.securityResultsListEl, 'is-list-refreshing', 880);
+      }
     }
   }
 
@@ -1841,6 +1885,20 @@
       memberRefs.matchTargetLineEl.hidden = false;
       memberRefs.statTargetEl.textContent = '1st Inn';
     });
+
+    const nextSig = latestMatch
+      ? `${latestMatch.id}|${latestMatch.runs}|${latestMatch.wickets}|${latestMatch.legal_balls}|${latestMatch.target ?? ''}|${latestMatch.batting_team || ''}`
+      : 'none';
+    if (
+      lastLiveScoreSig !== null &&
+      nextSig !== lastLiveScoreSig &&
+      latestMatch &&
+      memberRefs.scoreboardCard &&
+      window.IntroEffects
+    ) {
+      window.IntroEffects.pulseElement(memberRefs.scoreboardCard, 'is-score-pulse', 900);
+    }
+    lastLiveScoreSig = nextSig;
 
     renderMatchTeamLogo(latestMatch);
   }
@@ -2682,6 +2740,7 @@
       currentRole = roleText;
 
       if (!wasSameMemberRole) {
+        lastMountFromSkeleton = currentView === 'loading';
         showView('member');
         currentRole = roleText;
         mountMemberView(roleText, session.user?.email || '');

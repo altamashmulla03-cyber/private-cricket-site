@@ -10,10 +10,76 @@
 </head>
 <body data-page="home">
   <main id="app" class="app-shell">
-    <!-- Initial loading state while session & membership are checked -->
-    <section id="loading-view" class="center-screen auth-backdrop" aria-live="polite">
-      <div class="spinner" aria-hidden="true"></div>
-      <p id="loading-text" class="status-text">Checking access…</p>
+    <!-- Initial skeleton loading state while session & membership are checked -->
+    <section id="loading-view" class="skeleton-screen" aria-live="polite">
+      <div class="skeleton-topbar" aria-hidden="true">
+        <div class="skeleton-topbar-inner">
+          <div class="skeleton-brand-group">
+            <span class="sk-box sk-circle"></span>
+            <div class="sk-stack">
+              <span class="sk-box sk-line sk-w-xs"></span>
+              <span class="sk-box sk-line sk-w-sm"></span>
+            </div>
+          </div>
+          <div class="skeleton-nav-group">
+            <span class="sk-box sk-pill"></span>
+            <span class="sk-box sk-pill"></span>
+            <span class="sk-box sk-pill"></span>
+          </div>
+        </div>
+      </div>
+
+      <div class="skeleton-hero" aria-hidden="true">
+        <div class="skeleton-hero-inner">
+          <div class="skeleton-partner-strip">
+            <span class="sk-box sk-partner-item"></span>
+            <span class="sk-box sk-partner-crest"></span>
+            <span class="sk-box sk-partner-item"></span>
+          </div>
+          <span class="sk-box sk-line sk-w-md sk-on-dark"></span>
+          <span class="sk-box sk-title sk-on-dark"></span>
+          <span class="sk-box sk-line sk-w-lg sk-on-dark"></span>
+          <div class="skeleton-chip-row">
+            <span class="sk-box sk-chip sk-on-dark"></span>
+            <span class="sk-box sk-chip sk-on-dark"></span>
+            <span class="sk-box sk-chip sk-on-dark"></span>
+          </div>
+        </div>
+      </div>
+
+      <div class="skeleton-body">
+        <div class="skeleton-status-row">
+          <span class="skeleton-dot" aria-hidden="true"></span>
+          <p id="loading-text" class="skeleton-status-text">Checking access…</p>
+        </div>
+
+        <div class="skeleton-tiles" aria-hidden="true">
+          <span class="sk-box sk-tile sk-on-dark"></span>
+          <span class="sk-box sk-tile sk-on-dark"></span>
+          <span class="sk-box sk-tile sk-on-dark"></span>
+        </div>
+
+        <div class="skeleton-card" aria-hidden="true">
+          <div class="skeleton-card-head">
+            <span class="sk-box sk-heading"></span>
+            <span class="sk-box sk-badge"></span>
+          </div>
+          <span class="sk-box sk-media"></span>
+        </div>
+
+        <div class="skeleton-card" aria-hidden="true">
+          <div class="skeleton-card-head">
+            <span class="sk-box sk-heading"></span>
+            <span class="sk-box sk-badge"></span>
+          </div>
+          <div class="skeleton-stat-row">
+            <span class="sk-box sk-stat"></span>
+            <span class="sk-box sk-stat"></span>
+            <span class="sk-box sk-stat"></span>
+            <span class="sk-box sk-stat"></span>
+          </div>
+        </div>
+      </div>
     </section>
 
     <!-- Unauthenticated Google sign-in view (kept private) -->

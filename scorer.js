@@ -46,6 +46,8 @@
   let tamperObserver = null;
   let stopViewerTracker = null;
   let scorerRefs = null;
+  let lastMountFromSkeleton = false;
+  let lastScorerScoreSig = null;
   const memoryUndoFallback = new Map();
 
   function withAppMutation(fn) {
@@ -253,6 +255,20 @@
       }
     });
 
+    const nextSig = currentMatch
+      ? `${currentMatch.id}|${currentMatch.runs}|${currentMatch.wickets}|${currentMatch.legal_balls}|${currentMatch.target ?? ''}|${currentMatch.batting_team || ''}`
+      : 'none';
+    if (
+      lastScorerScoreSig !== null &&
+      nextSig !== lastScorerScoreSig &&
+      currentMatch &&
+      scorerRefs.scoreboardCard &&
+      window.IntroEffects
+    ) {
+      window.IntroEffects.pulseElement(scorerRefs.scoreboardCard, 'is-score-pulse', 900);
+    }
+    lastScorerScoreSig = nextSig;
+
     setControlsBusy(isMutating);
   }
 
@@ -276,6 +292,7 @@
   }
 
   function unmountScorerView() {
+    lastScorerScoreSig = null;
     if (stopViewerTracker) {
       stopViewerTracker();
       stopViewerTracker = null;
@@ -372,9 +389,19 @@
     }
 
     scoreActionButtons.forEach((btn) => {
-      btn.addEventListener('click', () => handleScoreAction(btn));
+      btn.addEventListener('click', () => {
+        if (window.IntroEffects) {
+          window.IntroEffects.pulseElement(btn, 'is-tap-pulse', 460);
+        }
+        handleScoreAction(btn);
+      });
     });
-    undoBtn.addEventListener('click', handleUndo);
+    undoBtn.addEventListener('click', () => {
+      if (window.IntroEffects) {
+        window.IntroEffects.pulseElement(undoBtn, 'is-tap-pulse', 460);
+      }
+      handleUndo();
+    });
     setupForm.addEventListener('submit', handleSetupSave);
     createMatchForm.addEventListener('submit', handleCreateMatch);
     startSecondInningsBtn.addEventListener('click', openSecondInningsModal);
@@ -416,12 +443,15 @@
     });
 
     if (window.IntroEffects) {
-      window.IntroEffects.playOnce(view);
+      const fromSkeleton = lastMountFromSkeleton;
+      lastMountFromSkeleton = false;
+      window.IntroEffects.playArrival(view, { fromSkeleton });
     }
 
     scorerRefs = {
       shell,
       view,
+      scoreboardCard: scorerScoreboardEl ? scorerScoreboardEl.closest('.scoreboard-card') : null,
       adminLinkEl: isAdmin ? adminLinkEl : null,
       historyLinkEl: isAdmin && historyLinkEl ? historyLinkEl : null,
       scorerMatchIdEl,
@@ -1140,6 +1170,7 @@
       currentRole = roleText;
 
       if (!wasSameScorerRole) {
+        lastMountFromSkeleton = currentView === 'loading';
         showView('scorer');
         currentRole = roleText;
         mountScorerView(roleText, session.user?.email || '');

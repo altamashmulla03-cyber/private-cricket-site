@@ -50,6 +50,7 @@
   let highlightsRefs = null;
   let addClipRefs = null;
   let latestMatches = [];
+  let lastMountFromSkeleton = false;
 
   function withAppMutation(fn) {
     isAppUpdating = true;
@@ -286,7 +287,9 @@
     });
 
     if (window.IntroEffects) {
-      window.IntroEffects.playOnce(view);
+      const fromSkeleton = lastMountFromSkeleton;
+      lastMountFromSkeleton = false;
+      window.IntroEffects.playArrival(view, { fromSkeleton });
     }
 
     highlightsRefs = {
@@ -918,11 +921,28 @@
         highlightsRefs.highlightsGroupsEl.appendChild(card);
       }
     });
+
+    if (clips && clips.length > 0 && window.IntroEffects) {
+      window.IntroEffects.pulseElement(highlightsRefs.highlightsGroupsEl, 'is-list-refreshing', 900);
+    }
   }
 
   async function loadHighlightsData() {
     if (!highlightsRefs || isLockedDown) return;
     showHighlightsError('');
+
+    if (
+      highlightsRefs.highlightsGroupsEl &&
+      highlightsRefs.highlightsGroupsEl.children.length === 0 &&
+      window.IntroEffects
+    ) {
+      withAppMutation(() => {
+        highlightsRefs.noHighlightsCard.hidden = true;
+        highlightsRefs.highlightsGroupsEl.replaceChildren(
+          window.IntroEffects.buildInlineSkeleton(2)
+        );
+      });
+    }
 
     try {
       const [matchesRes, clipsRes] = await Promise.all([
@@ -939,11 +959,17 @@
       if (currentView !== 'highlights' || isLockedDown) return;
 
       if (matchesRes.error) {
+        withAppMutation(() => {
+          highlightsRefs.highlightsGroupsEl.replaceChildren();
+        });
         showHighlightsError(matchesRes.error.message || 'Unable to load matches.');
         return;
       }
 
       if (clipsRes.error) {
+        withAppMutation(() => {
+          highlightsRefs.highlightsGroupsEl.replaceChildren();
+        });
         showHighlightsError(clipsRes.error.message || 'Unable to load highlights.');
         return;
       }
@@ -959,6 +985,9 @@
       renderGroupedHighlights(matches, clips);
     } catch (err) {
       if (currentView !== 'highlights' || isLockedDown) return;
+      withAppMutation(() => {
+        highlightsRefs.highlightsGroupsEl.replaceChildren();
+      });
       showHighlightsError((err && err.message) || 'Unable to load highlights.');
     }
   }
@@ -1086,6 +1115,7 @@
       currentRole = roleText;
 
       if (!wasSameHighlightsRole) {
+        lastMountFromSkeleton = currentView === 'loading';
         showView('highlights');
         currentRole = roleText;
         mountHighlightsView(roleText, session.user?.email || '');
