@@ -285,6 +285,10 @@
       appEl.appendChild(fragment);
     });
 
+    if (window.IntroEffects) {
+      window.IntroEffects.playOnce(view);
+    }
+
     highlightsRefs = {
       view,
       scorerLinkEl: canScore ? scorerLinkEl : null,

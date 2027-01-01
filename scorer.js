@@ -415,6 +415,10 @@
       appEl.appendChild(fragment);
     });
 
+    if (window.IntroEffects) {
+      window.IntroEffects.playOnce(view);
+    }
+
     scorerRefs = {
       shell,
       view,

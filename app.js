@@ -5,7 +5,7 @@
   const MATCH_COLUMNS =
     'id, title, stream_video_id, batting_team, runs, wickets, legal_balls, target';
   const SITE_SETTINGS_COLUMNS =
-    'id, event_kicker, event_title, event_subtitle, event_date, event_time, prize_pool, entry_fee_text, venue_name, venue_address, map_url, registration_url, footer_note, organizers, social_links, contact_items';
+    'id, event_kicker, event_title, event_subtitle, event_date, event_time, prize_pool, entry_fee_text, venue_name, venue_address, map_url, registration_url, footer_note, organizers, team_logos, social_links, contact_items';
   const DEFAULT_SITE_SETTINGS = Object.freeze({
     id: 1,
     event_kicker: 'Organised by ISHRAE AIKTC · Powered by ISHRAE Mumbai Chapter',
@@ -23,6 +23,7 @@
     registration_url: '',
     footer_note: 'Chillers & Sixers Edition 2K26-27 · ISHRAE AIKTC × ISHRAE Mumbai Chapter.',
     organizers: [],
+    team_logos: [],
     social_links: [],
     contact_items: [],
   });
@@ -441,6 +442,8 @@
 
       const organizersListEl = siteFrag.getElementById('site-organizers-list');
       const addOrganizerBtn = siteFrag.getElementById('add-organizer-btn');
+      const teamLogosListEl = siteFrag.getElementById('site-team-logos-list');
+      const addTeamLogoBtn = siteFrag.getElementById('add-team-logo-btn');
       const socialsListEl = siteFrag.getElementById('site-socials-list');
       const addSocialBtn = siteFrag.getElementById('add-social-btn');
       const contactsListEl = siteFrag.getElementById('site-contacts-list');
@@ -451,6 +454,10 @@
         { key: 'name', label: 'Full Name', placeholder: 'e.g. Prof. S. Khan', maxLength: 80 },
         { key: 'role', label: 'Role / Title', placeholder: 'e.g. Sports In-Charge', maxLength: 80 },
         { key: 'photo_url', label: 'Photo URL (https:// optional)', placeholder: 'https://...', type: 'url', maxLength: 400 },
+      ];
+      const teamLogoFields = [
+        { key: 'team', label: 'Team Name or Slot', placeholder: 'e.g. T1 or Chillers XI', maxLength: 60 },
+        { key: 'logo_url', label: 'Logo URL (https://)', placeholder: 'https://...', type: 'url', maxLength: 400 },
       ];
       const socialFields = [
         { key: 'label', label: 'Platform Label', placeholder: 'e.g. WhatsApp, Instagram', maxLength: 50 },
@@ -469,6 +476,17 @@
         if (adminSiteRefs) adminSiteRefs.isDirty = true;
         appendAdminListRow(organizersListEl, organizerFields);
       });
+
+      if (addTeamLogoBtn && teamLogosListEl) {
+        addTeamLogoBtn.addEventListener('click', () => {
+          if (teamLogosListEl.children.length >= 30) {
+            showAdminSiteError('Maximum 30 team logo entries allowed.');
+            return;
+          }
+          if (adminSiteRefs) adminSiteRefs.isDirty = true;
+          appendAdminListRow(teamLogosListEl, teamLogoFields);
+        });
+      }
 
       addSocialBtn.addEventListener('click', () => {
         if (socialsListEl.children.length >= 15) {
@@ -528,10 +546,12 @@
         venueAddressInput,
         mapUrlInput,
         organizersListEl,
+        teamLogosListEl,
         socialsListEl,
         contactsListEl,
         saveBtn: siteSaveBtn,
         organizerFields,
+        teamLogoFields,
         socialFields,
         contactFields,
         isDirty: false,
@@ -591,6 +611,7 @@
     const noMatchStateEl = fragment.getElementById('no-match-state');
     const scoreboardContentEl = fragment.getElementById('scoreboard-content');
     const matchTitleEl = fragment.getElementById('match-title');
+    const matchTeamLogoEl = fragment.getElementById('match-team-logo');
     const matchBattingTeamEl = fragment.getElementById('match-batting-team');
     const matchScoreEl = fragment.getElementById('match-score');
     const matchOversEl = fragment.getElementById('match-overs');
@@ -761,6 +782,10 @@
       appEl.appendChild(fragment);
     });
 
+    if (window.IntroEffects) {
+      window.IntroEffects.playOnce(view);
+    }
+
     memberRefs = {
       view,
       grid,
@@ -779,6 +804,7 @@
       noMatchStateEl,
       scoreboardContentEl,
       matchTitleEl,
+      matchTeamLogoEl,
       matchBattingTeamEl,
       matchScoreEl,
       matchOversEl,
@@ -1339,6 +1365,14 @@
           appendAdminListRow(adminSiteRefs.organizersListEl, adminSiteRefs.organizerFields, item)
         );
 
+        if (adminSiteRefs.teamLogosListEl) {
+          adminSiteRefs.teamLogosListEl.replaceChildren();
+          const teamLogos = Array.isArray(s.team_logos) ? s.team_logos : [];
+          teamLogos.forEach((item) =>
+            appendAdminListRow(adminSiteRefs.teamLogosListEl, adminSiteRefs.teamLogoFields, item)
+          );
+        }
+
         adminSiteRefs.socialsListEl.replaceChildren();
         const socials = Array.isArray(s.social_links) ? s.social_links : [];
         socials.forEach((item) =>
@@ -1567,7 +1601,66 @@
       }
     });
 
+    renderScheduleTeamLogos(merged.team_logos);
+    renderMatchTeamLogo(latestMatch);
     syncAdminSiteInputs(merged, { rebuildLists: false });
+  }
+
+  function findSafeTeamLogo(teamName, teamLogos) {
+    const target = String(teamName || '').trim().toLowerCase();
+    if (!target || !Array.isArray(teamLogos)) return null;
+    for (const item of teamLogos) {
+      if (!item || !item.team) continue;
+      if (String(item.team).trim().toLowerCase() === target) {
+        const res = normalizeSafeHttpsUrl(item.logo_url, 'Team logo');
+        if (res.ok && res.value) return res.value;
+      }
+    }
+    return null;
+  }
+
+  function renderMatchTeamLogo(match) {
+    if (!memberRefs || !memberRefs.matchTeamLogoEl) return;
+    const teamLogos = (latestSiteSettings || DEFAULT_SITE_SETTINGS).team_logos;
+    const logoUrl = match ? findSafeTeamLogo(match.batting_team, teamLogos) : null;
+
+    withAppMutation(() => {
+      if (logoUrl) {
+        if (memberRefs.matchTeamLogoEl.dataset.logoSrc !== logoUrl) {
+          memberRefs.matchTeamLogoEl.dataset.logoSrc = logoUrl;
+          memberRefs.matchTeamLogoEl.src = logoUrl;
+        }
+        memberRefs.matchTeamLogoEl.hidden = false;
+      } else {
+        delete memberRefs.matchTeamLogoEl.dataset.logoSrc;
+        memberRefs.matchTeamLogoEl.removeAttribute('src');
+        memberRefs.matchTeamLogoEl.hidden = true;
+      }
+    });
+  }
+
+  function renderScheduleTeamLogos(teamLogos) {
+    if (!memberRefs || !memberRefs.view) return;
+    const tags = memberRefs.view.querySelectorAll('[data-team-code]');
+    if (!tags || tags.length === 0) return;
+
+    withAppMutation(() => {
+      tags.forEach((tagEl) => {
+        const code = String(tagEl.dataset.teamCode || '').trim();
+        const url = findSafeTeamLogo(code, teamLogos);
+        if (url) {
+          const img = document.createElement('img');
+          img.className = 'team-mini-logo';
+          img.alt = '';
+          img.loading = 'lazy';
+          img.src = url;
+          img.addEventListener('error', () => img.remove());
+          tagEl.replaceChildren(img, document.createTextNode(code));
+        } else {
+          tagEl.textContent = code;
+        }
+      });
+    });
   }
 
   function clearStreamPlayer() {
@@ -1703,6 +1796,11 @@
         memberRefs.statWicketsEl.textContent = '0';
         memberRefs.statOversEl.textContent = '0.0';
         memberRefs.statTargetEl.textContent = '—';
+        if (memberRefs.matchTeamLogoEl) {
+          delete memberRefs.matchTeamLogoEl.dataset.logoSrc;
+          memberRefs.matchTeamLogoEl.removeAttribute('src');
+          memberRefs.matchTeamLogoEl.hidden = true;
+        }
         return;
       }
 
@@ -1743,6 +1841,8 @@
       memberRefs.matchTargetLineEl.hidden = false;
       memberRefs.statTargetEl.textContent = '1st Inn';
     });
+
+    renderMatchTeamLogo(latestMatch);
   }
 
   function parseNonNegativeInt(raw, label) {
@@ -2045,6 +2145,24 @@
       });
     }
 
+    const rawTeamLogos = readAdminListRows(adminSiteRefs.teamLogosListEl);
+    const teamLogos = [];
+    for (const item of rawTeamLogos) {
+      if (!item.team || !item.logo_url) {
+        showAdminSiteError('Every team logo needs both a Team name/slot and an https:// logo URL.');
+        return;
+      }
+      const logoCheck = normalizeSafeHttpsUrl(item.logo_url, `Logo URL for ${item.team}`);
+      if (!logoCheck.ok || !logoCheck.value) {
+        showAdminSiteError(logoCheck.error || `Invalid logo URL for ${item.team}.`);
+        return;
+      }
+      teamLogos.push({
+        team: item.team.slice(0, 60),
+        logo_url: logoCheck.value,
+      });
+    }
+
     const rawSocials = readAdminListRows(adminSiteRefs.socialsListEl);
     const socialLinks = [];
     for (const item of rawSocials) {
@@ -2095,6 +2213,7 @@
       registration_url: regUrlCheck.value,
       footer_note: adminSiteRefs.footerNoteInput.value.trim() || DEFAULT_SITE_SETTINGS.footer_note,
       organizers,
+      team_logos: teamLogos,
       social_links: socialLinks,
       contact_items: contactItems,
     };
